@@ -188,7 +188,7 @@ try {
 } finally {
   finished = performance.now()
   state = fleetState() ?? state
-  submission ??= judge?.freeze(state, baseline, timedOut || !failure ? 'deadline' : 'early-stop')
+  submission ??= judge?.freeze(state, timedOut || !failure ? 'deadline' : 'early-stop')
   candidate = submission?.candidate
   if (!candidate) failure ??= 'No eligible candidate was selected or verified before the work window ended'
   writeFileSync(join(evidence, 'browser.txt'), await trace().catch(() => ''), { mode: 0o600 })

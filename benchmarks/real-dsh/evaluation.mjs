@@ -141,7 +141,8 @@ export async function openEvaluation(kind, project, evidence) {
     assert.match(baseCommitSha, sha)
     if (operation === '/info') {
       const remainingSeconds = endsAt === undefined ? null : Math.max(0, Math.ceil((endsAt - performance.now()) / 1000))
-      return { benchmark: kind, deadline, remainingSeconds, maximumJobs: limits[kind], jobsUsed: jobs.size, closed: closed || fenced || Boolean(selected) }
+      return { benchmark: kind, deadline, remainingSeconds, maximumJobs: limits[kind], jobsUsed: jobs.size,
+        closed: closed || fenced || Boolean(selected) || remainingSeconds === 0 }
     }
     if (operation === '/status') {
       assert.match(jobId, id)
@@ -174,8 +175,9 @@ export async function openEvaluation(kind, project, evidence) {
     return view(job)
   }
 
-  function freeze(state, baseline, cutoff) {
+  function freeze(state, cutoff) {
     if (selected || !state) return selected
+    const baseline = repoGit(state.repo, 'rev-parse', 'refs/dsh-fleet/base').toString().trim()
     const ranks = [...jobs.values()].filter(job => job.state === 'completed').flatMap(job => {
       if (kind === 'fatex') return job.result.status === 'passed' ? [{ job, rank: 1 }] : []
       const score = job.result.score

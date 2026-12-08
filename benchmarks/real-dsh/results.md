@@ -75,3 +75,11 @@ The selected candidate passed the official judge and the required public
 query build. An independent build of the public `make test` target returned
 exit 2 at `tests/unit.c:362` because the test reads `binary_fuse8_t.SegmentCount`,
 which the selected candidate removed.
+
+## Deadline policy replay
+
+The saved Pastel Fleet provided an integration history with distinct user HEAD
+and Fleet baseline commits. A one-second evaluator window rejected late job
+requests and late Lead selections. The automatic cutoff froze the verified
+integration at `25b9e3c1f03807e415c4a4284efbad49723cef9b`. The replay used
+the existing Fleet state and made no model requests or official scoring calls.
