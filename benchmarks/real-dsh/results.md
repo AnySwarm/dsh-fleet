@@ -45,3 +45,33 @@ Independent scoring of its last candidate returned `hash_executable_failed`
 because the build produced a relative symlink that broke when ProgramBench
 moved it. The run above includes the regular-file build gate and a successful
 relocation check on the final candidate.
+
+## FrontierCS 2 Binary Fuse Filter
+
+The Lead selected `9f6213c79491a4e67415ceb74934adc410b5a97d` after 28 minutes
+and 58 seconds. The separate official held-out final returned **55.7446,
+strict PASS** against a reference score of 50. Each of the five metrics met
+its target on all 144 held-out cases. Pumpkin logged one final call and verified
+the finalized payload SHA-256 `fef8a217b622f2ae93e8205d5642e5ec8a755220b4767eaa6da6d3fa5450d957`.
+The selected patch and the last train used the identical payload.
+
+| Train job | Candidate | Official score |
+| --- | --- | ---: |
+| 0 | `2b42ea8` | 52.1961 |
+| 1 | `95ced6b` | 52.3004 |
+| 2 | `2bf34de` | 55.3558 |
+| 3 | `9f6213c` | 55.7855 |
+
+The Lead started three Workers. They exchanged 210 Hub messages. A provider
+WebSocket close with code `1012` ended the Primary Worker's turn. The Lead
+closed that Worker and completed selection with the other two. The Lead
+confirmed the user hint, paused on request and cited the first official train
+receipt in its same-session resume reply. All four DSH sessions recorded
+`gpt-proxy/gpt-6.1-sol`. The operator captured three complete Worker chats
+in DSH Web. DSH and both Pumpkin runs retained cleanup receipts with zero
+remaining benchmark worktrees or containers.
+
+The selected candidate passed the official judge and the required public
+query build. An independent build of the public `make test` target returned
+exit 2 at `tests/unit.c:362` because the test reads `binary_fuse8_t.SegmentCount`,
+which the selected candidate removed.
