@@ -43,12 +43,13 @@ if (existsSync(sessionDir)) {
       const models = new Set()
       const tools = new Set()
       const systemPrompts = []
-      let outputTokens = 0, requests = 0
+      let outputTokens = 0, providerContextRecords = 0, modelSteps = 0
       for (const { type, seq, time, data } of events) {
         if (type === 'request/context') {
           models.add(`${data.provider}/${data.model}`)
-          requests++
+          providerContextRecords++
         }
+        if (type === 'step/start') modelSteps++
         if (type === 'system/message') {
           const text = data.message?.content?.filter(block => block.type === 'text').map(block => block.text).join('\n') ?? ''
           systemPrompts.push({ seq, sha256: createHash('sha256').update(text).digest('hex'),
@@ -61,7 +62,8 @@ if (existsSync(sessionDir)) {
         const text = content?.filter(block => block.type === 'text').map(block => block.text).join('\n')
         if (text || type === 'turn/end') timeline.push({ session, role, seq, time, type, ...(text ? { text } : { reason: data.reason }) })
       }
-      sessions.push({ session, role, models: [...models], tools: [...tools], requests, outputTokens, events: events.length, systemPrompts })
+      sessions.push({ session, role, models: [...models], tools: [...tools], providerContextRecords, modelSteps,
+        outputTokens, events: events.length, systemPrompts })
     }
   }
 }
@@ -95,7 +97,7 @@ save('conversation.json', timeline)
 save('review.json', {
   sessions, hubEvents: hub.length, hubMessages: hub.filter(item => item.kind === 'message').length,
   workerSessionIdsMissing: [...workerIds].filter(id => !sessions.some(item => item.session === id && item.role === 'worker')),
-  leadSessions: sessions.filter(item => item.role === 'lead' && item.requests).length,
+  leadSessions: sessions.filter(item => item.role === 'lead' && item.providerContextRecords).length,
   leadToolsOutsideFleet: [...new Set(sessions.filter(item => item.role === 'lead').flatMap(item => item.tools))]
     .filter(name => !['fleet', 'fleet_modules', 'fleet_apply', 'fleet_reattach'].includes(name)),
   userMessages: actions.filter(item => item.text).map(item => ({
