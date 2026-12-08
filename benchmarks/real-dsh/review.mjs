@@ -68,13 +68,21 @@ if (existsSync(sessionDir)) {
   }
 }
 let hub = []
-if (dir) {
+let hubAuditCaptured = false
+if (dir && existsSync(join(dir, 'state.sqlite'))) {
   const db = new DatabaseSync(join(dir, 'state.sqlite'), { readOnly: true })
   try {
-    hub = db.prepare('SELECT seq, kind, body FROM _fleet_events ORDER BY seq').all()
-      .map(({ seq, kind, body }) => ({ seq, kind, data: JSON.parse(body) }))
+    const exists = db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = '_fleet_events'").get()
+    if (exists) {
+      hub = db.prepare('SELECT seq, kind, body FROM _fleet_events ORDER BY seq').all()
+        .map(({ seq, kind, body }) => ({ seq, kind, data: JSON.parse(body) }))
+    }
   } finally { db.close() }
-  copyFileSync(join(dir, 'audit.jsonl'), join(evidence, 'hub-audit.jsonl'))
+  const audit = join(dir, 'audit.jsonl')
+  if (existsSync(audit)) {
+    copyFileSync(audit, join(evidence, 'hub-audit.jsonl'))
+    hubAuditCaptured = true
+  }
   save('hub-events.json', hub)
 }
 const actionsPath = join(evidence, 'browser-actions.jsonl')
@@ -95,7 +103,7 @@ const contributors = run.candidate && dir ? execFileSync('git', [
 const workerIds = new Set(hub.filter(item => item.kind === 'worker').map(item => item.data.id).filter(Boolean))
 save('conversation.json', timeline)
 save('review.json', {
-  sessions, hubEvents: hub.length, hubMessages: hub.filter(item => item.kind === 'message').length,
+  sessions, hubAuditCaptured, hubEvents: hub.length, hubMessages: hub.filter(item => item.kind === 'message').length,
   workerSessionIdsMissing: [...workerIds].filter(id => !sessions.some(item => item.session === id && item.role === 'worker')),
   leadSessions: sessions.filter(item => item.role === 'lead' && item.providerContextRecords).length,
   leadToolsOutsideFleet: [...new Set(sessions.filter(item => item.role === 'lead').flatMap(item => item.tools))]

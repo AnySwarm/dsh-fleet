@@ -32,8 +32,10 @@ function fleetState() {
   assert.ok(ids.length <= 1, 'More than one Fleet was created')
   const id = ids[0]
   if (!id) return undefined
-  const database = new DatabaseSync(join(dir, id, 'state.sqlite'), { readOnly: true })
+  const database = new DatabaseSync(join(dir, id, 'state.sqlite'), { readOnly: true, timeout: 1000 })
   try {
+    const tables = database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('_fleet_workers', '_fleet_events')")
+    if (tables.all().length !== 2) return undefined
     const workers = database.prepare('SELECT id, name, branch, state FROM _fleet_workers').all()
     assert.ok(workers.length <= 4, 'Fleet exceeded the four-Worker start limit')
     const events = database.prepare('SELECT seq, kind, body FROM _fleet_events ORDER BY seq').all()
