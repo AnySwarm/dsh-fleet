@@ -101,6 +101,7 @@ async function inspectWorkerChats(workers) {
       await button.click({ timeout: 2500 })
       const chat = page.locator(`[data-sidebar-chat] [data-conversation-session="${worker.id}"]`).first()
       await chat.waitFor({ timeout: 3500 })
+      await chat.getByText('Loading history…', { exact: true }).waitFor({ state: 'hidden', timeout: 12000 })
       chats[worker.id] = { name: worker.name, text: await chat.innerText() }
     } catch (error) {
       chats[worker.id] = { name: worker.name, failure: error.message.split('\n')[0] }
