@@ -17,6 +17,7 @@ export interface FleetOptions {
   readonly workspaces: WorkspaceProvider
   readonly runtime: AgentRuntime
   readonly maxWorkers: number
+  readonly maxWorkerStarts?: number
   runCheck?(cwd: string, check: VerificationCheck, signal?: AbortSignal): Promise<{ ok: boolean, outputTail: string }>
   reattach(sessionId: string): Promise<void>
   reportError(error: unknown): void
@@ -54,7 +55,7 @@ export async function createFleet(options: FleetOptions): Promise<Fleet> {
       return agents.list()
     }, bareRepoPath)
     const agents: AgentModule = new AgentModule({
-      routes, hub, workspaces, runtime, database: state, maxWorkers,
+      routes, hub, workspaces, runtime, database: state, maxWorkers, maxWorkerStarts: options.maxWorkerStarts,
       integrationHead: () => git.head(),
       onFailure: workerId => messages.send('system', 'lead', `Worker ${workerId} failed.`, 'blocker'),
       reportError,

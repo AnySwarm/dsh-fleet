@@ -49,6 +49,7 @@ interface AgentOptions {
   readonly runtime: AgentRuntime
   readonly database: DatabaseSync
   readonly maxWorkers: number
+  readonly maxWorkerStarts?: number
   integrationHead(): Promise<string>
   onFailure(workerId: string): Promise<unknown>
   reportError(error: unknown): void
@@ -149,6 +150,9 @@ export class AgentModule {
 
   private async spawn({ baseRef, ...input }: z.output<typeof spawnInput>, signal: AbortSignal) {
     if (!this.connected || this.disposed) throw new HubProblem(409, 'LEAD_UNAVAILABLE', 'Attach a Lead Session before spawning')
+    if (this.options.maxWorkerStarts !== undefined && this.workers.size >= this.options.maxWorkerStarts) {
+      throw new HubProblem(409, 'WORKER_LIMIT', 'The Fleet has reached its total Worker start limit')
+    }
     if ([...this.workers.values()].filter(worker => this.active(worker.id)).length >= this.options.maxWorkers) {
       throw new HubProblem(409, 'WORKER_LIMIT', 'The Fleet has reached maxWorkers')
     }

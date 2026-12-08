@@ -24,6 +24,7 @@ export function confinedCommand(
   command: readonly [string, ...string[]],
   signal?: AbortSignal,
   outputLimit = 8192,
+  readOnlyMaterials: readonly string[] = [],
 ): Promise<CommandResult> {
   return new Promise(resolve => {
     let output: Buffer<ArrayBufferLike> = Buffer.alloc(0)
@@ -35,6 +36,7 @@ export function confinedCommand(
       ...[...new Set(runtimePaths)].flatMap(path => ['--ro-bind-try', path, path]),
       '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--tmpfs', '/run',
       '--bind', cwd, cwd, ...(writableGit ? ['--bind', writableGit, writableGit] : []),
+      ...readOnlyMaterials.flatMap(path => ['--ro-bind', path, path]),
       '--remount-ro', '/tmp', '--remount-ro', '/run', '--remount-ro', '/',
       '--chdir', cwd, '--', ...command,
     ], {

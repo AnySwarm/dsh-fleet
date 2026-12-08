@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { SubagentActivationSpec } from '@deepseek-ai/dsh-subagent'
@@ -27,6 +27,9 @@ interface Config {
   readonly host?: string
   readonly port?: number
   readonly maxWorkers?: number
+  readonly maxWorkerStarts?: number
+  readonly fleetToolsOnlyForLead?: boolean
+  readonly readOnlyMaterials?: readonly string[]
   readonly setupCommand?: readonly [string, ...string[]]
 }
 
@@ -45,6 +48,7 @@ interface LiveWorker {
 }
 
 const workerTools = ['fleet', 'fleet_modules', 'fleet_shell']
+const leadTools = ['fleet', 'fleet_modules', 'fleet_apply', 'fleet_reattach']
 const output = {
   schema: { type: 'json' as const },
   render: (_args: unknown, value: unknown) => [{ type: 'text' as const, text: JSON.stringify(value) }],
@@ -72,6 +76,7 @@ export class FleetHubService extends Service {
   private readonly starting = new Map<string, Promise<Binding>>()
   private readonly workers = new Map<string, LiveWorker>()
   private disposing = false
+  private materials: string[] = []
 
   constructor(ctx: Context, private readonly config: Config = {}) {
     super(ctx, 'fleetHub')
@@ -81,6 +86,11 @@ export class FleetHubService extends Service {
   protected async [Service.init](): Promise<void> {
     const maxWorkers = this.config.maxWorkers ?? 4
     if (!Number.isInteger(maxWorkers) || maxWorkers < 1 || maxWorkers > 32) throw new Error('maxWorkers must be between 1 and 32')
+    const maxWorkerStarts = this.config.maxWorkerStarts
+    if (maxWorkerStarts !== undefined && (!Number.isSafeInteger(maxWorkerStarts) || maxWorkerStarts < 1)) {
+      throw new Error('maxWorkerStarts must be a positive integer')
+    }
+    this.materials = await Promise.all((this.config.readOnlyMaterials ?? []).map(path => realpath(path)))
     await this.ctx.effect(async () => {
       await this.hub.listen(this.config.host, this.config.port)
       return async () => {
@@ -95,12 +105,17 @@ export class FleetHubService extends Service {
     }, 'dsh-fleet lifecycle')
 
     this.ctx.tools.guard(exec => {
-      if (!this.workers.has(exec.agent?.id ?? '')) return undefined
-      if (!workerTools.includes(exec.name)) return 'Fleet Workers are confined to the Fleet tools and workspace shell.'
+      if (!exec.agent) return undefined
+      if (this.workers.has(exec.agent.id)) {
+        if (!workerTools.includes(exec.name)) return 'Fleet Workers are confined to the Fleet tools and workspace shell.'
+      } else if (this.config.fleetToolsOnlyForLead && !leadTools.includes(exec.name)) {
+        return 'This DSH profile allows Lead coordination only through the Fleet Hub.'
+      }
       return undefined
     })
     this.ctx.on('agent/created', ({ agent }) => {
       if (this.workers.has(agent.id)) agent.ctx.tools.restrict({ allow: workerTools })
+      else if (this.config.fleetToolsOnlyForLead) agent.ctx.tools.restrict({ allow: leadTools })
       return undefined
     }, { global: true })
     this.ctx.on('agent/status', ({ agent, status }) => {
@@ -164,7 +179,7 @@ export class FleetHubService extends Service {
       async execute({ command }, exec) {
         const worker = service.workers.get(exec.agent?.id ?? '')
         if (!worker) throw new Error('A Fleet Worker is required')
-        return { ...await confinedCommand(worker.workspace, worker.gitDir, ['/bin/bash', '--noprofile', '--norc', '-c', command], exec.signal, 16_384) }
+        return { ...await confinedCommand(worker.workspace, worker.gitDir, ['/bin/bash', '--noprofile', '--norc', '-c', command], exec.signal, 16_384, service.materials) }
       },
     }), { when: ({ agent }) => this.workers.has(agent?.id ?? '') })
     this.ctx.tools.register(defineTool({
@@ -228,7 +243,8 @@ export class FleetHubService extends Service {
     const projectRoot = await this.project(lead, signal)
     const fleet = await createFleet({
       id, projectRoot, hub: this.hub, workspaces: this.providers, maxWorkers: this.config.maxWorkers ?? 4,
-      runCheck: (cwd, check, signal) => confinedCommand(cwd, undefined, check.command, signal),
+      maxWorkerStarts: this.config.maxWorkerStarts,
+      runCheck: (cwd, check, signal) => confinedCommand(cwd, undefined, check.command, signal, 8192, this.materials),
       reportError: error => this.report(error),
       runtime: {
         start: options => this.startWorker(binding, options),

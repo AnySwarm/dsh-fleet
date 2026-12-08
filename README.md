@@ -31,3 +31,8 @@ Fleet reads the project's `.dsh-fleet/checks.json` from the captured baseline. T
 Run `npm test` to exercise dirty baseline capture, branch publication, combined-tree checks, concurrent integration, merge conflicts, and working-tree application with the original index.
 
 The [live acceptance benchmark](examples/compat-acceptance/README.md) covers compatibility, coding, math, Auto Research, and a matched native DSH Agent Teams run.
+
+The [real benchmark suite](benchmarks/real-dsh/README.md) runs ProgramBench
+Pastel, FATE-X #31 and FrontierCS 2 Binary Fuse Filter through DSH Web. It
+records user steering, Fleet coordination, approved candidate commits and
+independent evaluator outcomes.

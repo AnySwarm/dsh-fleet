@@ -13,7 +13,7 @@ import { LocalWorktreeProvider } from '../dist/providers/local-worktree.js'
 
 const exec = promisify(execFile)
 
-async function setup(t) {
+async function setup(t, { maxWorkerStarts } = {}) {
   const projectRoot = await mkdtemp(join(tmpdir(), 'dsh-fleet-hub-'))
   await exec('git', ['init', '-b', 'main'], { cwd: projectRoot })
   await writeFile(join(projectRoot, 'README.md'), 'fixture\n')
@@ -61,7 +61,7 @@ async function setup(t) {
   }
   const workspaces = new LocalWorktreeProvider()
   fleet = await createFleet({
-    id: 'fixture', projectRoot, hub, workspaces, runtime, maxWorkers: 2,
+    id: 'fixture', projectRoot, hub, workspaces, runtime, maxWorkers: 2, maxWorkerStarts,
     async reattach(id) { leadSession = id }, reportError: error => errors.push(error),
   })
   const url = `${hub.url}/v1/fleets/${fleet.id}`
@@ -82,6 +82,16 @@ async function setup(t) {
   }
   return { fleet, hub, workspaces, url, api, post, spawn, leadInbox, leadSession: () => leadSession }
 }
+
+test('enforces the total Worker start limit after a Worker is closed', async t => {
+  const f = await setup(t, { maxWorkerStarts: 2 })
+  const first = await f.spawn()
+  await f.post('agent/close', { workerId: first.workspace.workerId })
+  await f.spawn()
+  const rejected = await f.post('agent/spawn', { prompt: 'over total limit' }, { expected: 409 })
+  assert.equal(rejected.code, 'WORKER_LIMIT')
+  assert.equal((await f.post('agent/list')).workers.length, 2)
+})
 
 test('Git HTTP admits native fetch and restricts pushes to the authenticated Worker branch', async t => {
   const f = await setup(t)

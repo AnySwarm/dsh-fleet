@@ -24,3 +24,18 @@ test('mounts the worktree and Worker Git data while hiding sibling files and pre
   assert.ok(existsSync(join(worktree, 'marker')))
   assert.ok(!existsSync(join(folder, 'outside')))
 })
+
+test('allows the exact configured materials mount read-only', { skip: !usable }, async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'fleet-materials-'))
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const workspace = join(folder, 'workspace')
+  const materials = join(folder, 'materials')
+  await Promise.all([mkdir(workspace), mkdir(materials)])
+  await writeFile(join(materials, 'reference'), 'pinned reference')
+  await writeFile(join(folder, 'private'), 'private data')
+  const result = await confinedCommand(workspace, undefined, [
+    '/bin/bash', '-c', 'set -e; test "$(cat "$1/reference")" = "pinned reference"; test ! -e ../private; ! touch "$1/changed"', 'test', materials,
+  ], undefined, 8192, [materials])
+  assert.equal(result.ok, true, result.outputTail)
+  assert.ok(!existsSync(join(materials, 'changed')))
+})
