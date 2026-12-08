@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { SubagentActivationSpec } from '@deepseek-ai/dsh-subagent'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import { git } from './git-command.js'
@@ -43,6 +44,7 @@ interface LiveWorker {
   readonly token: string
   readonly workspace: string
   readonly gitDir: string
+  readonly branch: string
   readonly activity: WorkerStart['activity']
   archive?: Promise<void>
 }
@@ -67,7 +69,7 @@ function userMessage(message: FleetMessage): Parameters<DshAgent['followup']>[0]
 }
 
 export class FleetHubService extends Service {
-  static inject = ['tools', 'subagents', 'workingDirectory', 'agents']
+  static inject = ['tools', 'subagents', 'workingDirectory', 'agents', 'systemPrompt']
 
   private readonly hub = new HubServer(error => this.report(error))
   private readonly providers: LocalWorktreeProvider
@@ -104,6 +106,12 @@ export class FleetHubService extends Service {
       }
     }, 'dsh-fleet lifecycle')
 
+    this.ctx.systemPrompt.section({
+      name: 'fleet:coordination',
+      order: 650,
+      interpolate: false,
+      text: ({ agent }) => this.instructions(agent),
+    })
     this.ctx.tools.guard(exec => {
       if (!exec.agent) return undefined
       if (this.workers.has(exec.agent.id)) {
@@ -140,6 +148,25 @@ export class FleetHubService extends Service {
 
   consoleFleet(id: string): Fleet | undefined {
     return this.fleets.get(id)?.fleet
+  }
+
+  private instructions(agent: DshAgent | undefined): string {
+    if (!agent) return ''
+    const worker = this.workers.get(agent.id)
+    const evaluator = process.env.DSH_FLEET_EVALUATION_SOCKET
+    if (worker) {
+      return `# Fleet Worker
+
+Your assigned worktree is your current directory and your branch is ${worker.branch}. Work on the task assigned by the Lead. Use fleet_shell for files and Git, and fleet_modules for Hub schemas. Commit and push your own branch before calling git.submit. Use Hub message.send to report blockers, findings and exact commit IDs. Finish your turn when your work is done. The Hub wakes you for subsequent work.`
+        + (evaluator ? '\nUse evaluation.submit with candidateSha for a trusted development check, then evaluation.status with its jobId. Share the result with the Lead through the Hub.' : '')
+    }
+    if (agent.session.header.origin === 'subagent' || (!this.config.fleetToolsOnlyForLead && !this.leads.has(agent.id))) return ''
+    return `# Fleet Lead
+
+Start with fleet_modules to open the Fleet and see available Hub operations. Plan the work and use agent.spawn only for the Workers you need. Each spawn assigns a concrete task in an isolated worktree. Coordinate follow-ups and get summaries, score receipts and commits through the Hub. Review the verified integration or the pushed candidate evidence. Reply directly to user checkpoints, interruptions and follow-up priorities.`
+      + (evaluator
+        ? '\nUse evaluation.info for the remaining budget and evaluator limits. Lead and Workers can push and evaluate candidates with evaluation.submit({candidateSha}) and read the outcome with evaluation.status({jobId}). Continue work while a job runs. Ask Workers to share the receipt and recommend a candidate. When the team agrees, use evaluation.select({candidateSha}) to lock that pushed commit for final submission, then give the user a final summary. The controller owns the deadline and may freeze a candidate automatically. Report incomplete results accurately.'
+        : '\nUse git.preview to review an integrated diff and fleet_apply to request user approval before applying it.')
   }
 
   private registerTools(): void {
@@ -244,6 +271,7 @@ export class FleetHubService extends Service {
     const fleet = await createFleet({
       id, projectRoot, hub: this.hub, workspaces: this.providers, maxWorkers: this.config.maxWorkers ?? 4,
       maxWorkerStarts: this.config.maxWorkerStarts,
+      evaluationSocket: process.env.DSH_FLEET_EVALUATION_SOCKET,
       runCheck: (cwd, check, signal) => confinedCommand(cwd, undefined, check.command, signal, 8192, this.materials),
       reportError: error => this.report(error),
       runtime: {
@@ -273,19 +301,14 @@ export class FleetHubService extends Service {
     const id = workspace.workerId as SessionId
     const gitUrl = `${this.hub.url}/git/${fleet.id}/team.git`
     const gitDir = await this.providers.bindWorkerRemote(fleet.id, id, gitUrl, options.token)
-    this.workers.set(id, { fleet, token: options.token, workspace: workspace.workspacePath, gitDir, activity: options.activity })
+    this.workers.set(id, { fleet, token: options.token, workspace: workspace.workspacePath, gitDir, branch: workspace.branch, activity: options.activity })
     const signals = new AbortController()
     const agentOptions = { ...(options.model && { model: options.model }), ...(options.provider && { provider: options.provider }) }
-    const prefix = `You are a Fleet Worker, ID ${id}. Your Worktree is already your cwd and branch is ${workspace.branch}. `
-      + 'Use fleet_shell for worktree changes and Git, fleet for Hub operations, and fleet_modules for operation schemas. '
-      + `For coding changes run your own tests, commit and run git push origin ${workspace.branch}, then call git.submit with branch and summary. `
-      + 'A successful isolated test does not integrate a change. Report blockers and completed evidence via message.send to lead. '
-      + 'Finish your turn when work is done. The Hub wakes you when new work arrives.\n\n'
     try {
       const activation = await this.ctx.subagents.startActivation({
         childId: id, cwd: workspace.workspacePath, provider: 'spawn', parent, signal, delivery: 'caller',
         label: options.name ?? 'Fleet Worker', name: `fleet-${id.slice(0, 12)}`,
-        prompt: [{ type: 'text', text: prefix + options.prompt }], agentOptions,
+        prompt: [{ type: 'text', text: options.prompt }], agentOptions,
       })
       void activation.result.then(result => {
         if (result.stopReason === 'completed') options.activity('waiting')
@@ -294,10 +317,6 @@ export class FleetHubService extends Service {
       let resumed: Awaited<ReturnType<Context['agents']['resume']>> | undefined
       return {
         send: async (message, state) => {
-          if (this.ctx.agents.get(parent.id) === parent && !resumed) {
-            await this.ctx.subagents.sendMessage(parent, id, [...userMessage(message).content], { signal: signals.signal })
-            return
-          }
           const agent = this.ctx.agents.get(id) ?? (resumed = await this.ctx.agents.resume({ resumeSessionId: id, signal: signals.signal })).agent
           agent.send(userMessage(message), state === 'running' ? 'next-step' : 'next-turn', true)
         },

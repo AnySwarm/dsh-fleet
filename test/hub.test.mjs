@@ -13,7 +13,7 @@ import { LocalWorktreeProvider } from '../dist/providers/local-worktree.js'
 
 const exec = promisify(execFile)
 
-async function setup(t, { maxWorkerStarts } = {}) {
+async function setup(t, { maxWorkerStarts, evaluationSocket } = {}) {
   const projectRoot = await mkdtemp(join(tmpdir(), 'dsh-fleet-hub-'))
   await exec('git', ['init', '-b', 'main'], { cwd: projectRoot })
   await writeFile(join(projectRoot, 'README.md'), 'fixture\n')
@@ -61,7 +61,7 @@ async function setup(t, { maxWorkerStarts } = {}) {
   }
   const workspaces = new LocalWorktreeProvider()
   fleet = await createFleet({
-    id: 'fixture', projectRoot, hub, workspaces, runtime, maxWorkers: 2, maxWorkerStarts,
+    id: 'fixture', projectRoot, hub, workspaces, runtime, maxWorkers: 2, maxWorkerStarts, evaluationSocket,
     async reattach(id) { leadSession = id }, reportError: error => errors.push(error),
   })
   const url = `${hub.url}/v1/fleets/${fleet.id}`
@@ -91,6 +91,36 @@ test('enforces the total Worker start limit after a Worker is closed', async t =
   const rejected = await f.post('agent/spawn', { prompt: 'over total limit' }, { expected: 409 })
   assert.equal(rejected.code, 'WORKER_LIMIT')
   assert.equal((await f.post('agent/list')).workers.length, 2)
+})
+
+test('sends evaluation requests with Hub identity and reserves selection for the Lead', async t => {
+  const dir = await mkdtemp(join('/tmp', 'fleet-eval-'))
+  const socket = join(dir, 'judge.sock')
+  const requests = []
+  const judge = createServer(async (req, res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    requests.push({ path: req.url, ...JSON.parse(Buffer.concat(chunks).toString()) })
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      jobId: '6f4e3651-6e16-45d1-8eaf-44cb9ca58d32', state: 'queued',
+    }))
+  })
+  await new Promise(resolve => judge.listen(socket, resolve))
+  t.after(async () => {
+    await new Promise(resolve => judge.close(resolve))
+    await rm(dir, { force: true, recursive: true })
+  })
+  const f = await setup(t, { evaluationSocket: socket })
+  const worker = await f.spawn()
+  const candidateSha = 'a'.repeat(40)
+  const queued = await f.post('evaluation/submit', { candidateSha }, { token: worker.token })
+  assert.equal(queued.state, 'queued')
+  assert.equal(requests[0].caller.actorId, worker.workspace.workerId)
+  assert.equal(requests[0].caller.role, 'worker')
+  assert.equal(requests[0].candidateSha, candidateSha)
+  await f.post('evaluation/select', { candidateSha }, { token: worker.token, expected: 403 })
+  await f.post('evaluation/select', { candidateSha })
+  assert.deepEqual(requests.map(({ path, caller }) => [path, caller.role]), [['/submit', 'worker'], ['/select', 'lead']])
 })
 
 test('Git HTTP admits native fetch and restricts pushes to the authenticated Worker branch', async t => {

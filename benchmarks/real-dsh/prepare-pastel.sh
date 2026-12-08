@@ -21,7 +21,7 @@ chmod u+x "$materials/executable"
 "$materials/executable" --version
 mkdir -p "$project/.dsh-fleet"
 cat > "$project/.dsh-fleet/checks.json" <<'JSON'
-{"defaultCheck":"source-present","checks":{"source-present":{"command":["/usr/bin/test","-x","solution/compile.sh"]}}}
+{"defaultCheck":"offline-build","checks":{"offline-build":{"command":["/bin/sh","-ec","cd solution; ./compile.sh; test -x executable; test -f executable; test ! -L executable"]}}}
 JSON
 git -C "$project" init -q
 git -C "$project" add .

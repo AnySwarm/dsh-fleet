@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { AgentModule, type AgentRuntime } from '../modules/agent.js'
+import { registerEvaluation } from '../modules/evaluation.js'
 import { GitModule, readVerificationChecks, type VerificationCheck } from '../modules/git.js'
 import { MessageModule } from '../modules/message.js'
 import { MetaModule } from '../modules/meta.js'
@@ -18,6 +19,7 @@ export interface FleetOptions {
   readonly runtime: AgentRuntime
   readonly maxWorkers: number
   readonly maxWorkerStarts?: number
+  readonly evaluationSocket?: string
   runCheck?(cwd: string, check: VerificationCheck, signal?: AbortSignal): Promise<{ ok: boolean, outputTail: string }>
   reattach(sessionId: string): Promise<void>
   reportError(error: unknown): void
@@ -60,6 +62,7 @@ export async function createFleet(options: FleetOptions): Promise<Fleet> {
       onFailure: workerId => messages.send('system', 'lead', `Worker ${workerId} failed.`, 'blocker'),
       reportError,
     })
+    if (options.evaluationSocket) registerEvaluation(routes, options.evaluationSocket, baseCommitSha)
     const messages: MessageModule = new MessageModule(state, routes, id => agents.active(id), message => agents.deliver(message))
     new SqlModule(state, routes)
     const meta = new MetaModule(state, routes, declared.checks, declared.defaultCheck)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
   FrontierRun, digest, frontierRevision, frontierSubmission, installBridge, preparePumpkin, pumpkinPin,
@@ -20,7 +20,7 @@ function settings() {
   return resolve(process.env.FRONTIER_STATE)
 }
 
-function makePatch(repo, base, sha) {
+export function makePatch(repo, base, sha) {
   assert.match(base, validSha)
   assert.match(sha, validSha)
   gitBare(repo, 'merge-base', '--is-ancestor', base, sha)
@@ -31,7 +31,7 @@ function makePatch(repo, base, sha) {
   return gitBare(repo, 'diff', '--no-renames', '--no-ext-diff', '--binary', '--full-index', base, sha, '--')
 }
 
-async function startRun(directory, seconds, signal) {
+export async function startRun(directory, seconds, signal) {
   const state = settings()
   const saved = readJSON(join(state, 'prepared.json'))
   assert.equal(saved.revision, frontierRevision)
@@ -49,70 +49,6 @@ async function startRun(directory, seconds, signal) {
     await run.close()
     writeJSON(join(directory, 'cleanup.json'), run.cleanupEvidence)
     throw error
-  }
-}
-
-export async function openTraining(evidence) {
-  const abort = new AbortController()
-  const directory = join(evidence, 'pumpkin-train')
-  const run = await startRun(directory, 3900, abort.signal)
-  const examined = new Set()
-  const attempted = new Set()
-  const receipts = join(evidence, 'train.jsonl')
-  let pending, feedback, fenced = false
-  const record = data => appendFileSync(receipts, JSON.stringify({ time: new Date().toISOString(), ...data }) + '\n', { mode: 0o600 })
-
-  return {
-    async poll(state, baseline) {
-      if (feedback) {
-        const ready = feedback
-        feedback = undefined
-        return ready
-      }
-      if (pending) return
-      const request = state.events.find(item => item.kind === 'message' && item.data.from === 'lead' && item.data.to === 'lead'
-        && /^TRAIN [a-f0-9]{40}$/.test(item.data.text) && !examined.has(item.seq))
-      if (!request) return
-      examined.add(request.seq)
-      const sha = request.data.text.slice(6)
-      if (fenced || attempted.size >= maxTrains || attempted.has(sha)) {
-        const reason = fenced ? 'a previous admission was unconfirmed' : 'the commit was already attempted or the train budget is exhausted'
-        record({ event: 'skipped', seq: request.seq, sha, reason })
-        return `Official train was skipped for ${sha} because ${reason}.`
-      }
-      let patch, payload
-      try {
-        const branches = text(gitBare(state.repo, 'for-each-ref', '--contains', sha, '--format=%(refname)', 'refs/heads/worker/'))
-        assert.ok(branches, 'Commit is not reachable from a pushed Worker branch')
-        patch = makePatch(state.repo, baseline, sha)
-        payload = frontierSubmission(patch)
-      } catch (error) {
-        record({ event: 'invalid-request', seq: request.seq, sha, reason: error.message })
-        return `Could not submit ${sha} to official train. Confirm it is a pushed Worker commit with a valid patch on the pinned baseline.`
-      }
-      attempted.add(sha)
-      const binding = { seq: request.seq, sha, patchSha256: digest(patch), payloadSha256: digest(payload) }
-      writeFileSync(join(evidence, `train-${sha}.patch`), patch, { mode: 0o600, flag: 'wx' })
-      record({ event: 'request', ...binding })
-      pending = run.train(payload, abort.signal, job => record({ event: 'admitted', ...binding, job }))
-        .then(result => {
-          record({ event: 'result', ...binding, ...result })
-          const visible = JSON.stringify(result.returned)
-          feedback = `Official Pumpkin train result for ${sha} (job ${result.job}, patch SHA-256 ${binding.patchSha256}): ${visible.slice(0, 6000)}`
-        })
-        .catch(error => {
-          fenced = true
-          record({ event: 'unconfirmed', ...binding, reason: error.message })
-          feedback = `The official train outcome for ${sha} is unconfirmed. Further train admissions are fenced. Continue with the available evidence.`
-        })
-        .finally(() => { pending = undefined })
-    },
-    async close() {
-      abort.abort()
-      await pending
-      await run.close()
-      writeJSON(join(directory, 'cleanup.json'), run.cleanupEvidence)
-    },
   }
 }
 
@@ -169,7 +105,7 @@ function seed(projectDir) {
 
 async function final(root, evidence) {
   const runData = readJSON(join(evidence, 'run.json'))
-  assert.ok(runData.candidate && runData.fleetId, 'No approved integrated candidate to score')
+  assert.ok(runData.candidate && runData.fleetId, 'No frozen candidate to score')
   assert.ok(readJSON(join(evidence, 'cleanup.json')).listenerClosed, 'Close DSH before opening the held-out final')
   const repo = join(root, '.git/dsh-fleet', runData.fleetId, 'team.git')
   const patch = makePatch(repo, runData.baseline, runData.candidate)

@@ -13,14 +13,16 @@ evidence=$(realpath -m -- "$4")
 mkdir -- "$evidence"
 materials=$(realpath -- "$5")
 cd -- "$project"
-setsid env DSH_HOME="$dsh_home" npx --yes @deepseek-ai/dsh@0.2.2-rc.5 web \
+setsid env DSH_HOME="$dsh_home" DSH_FLEET_EVALUATION_SOCKET="$evidence/evaluation.sock" npx --yes @deepseek-ai/dsh@0.2.2-rc.5 web \
   --host 127.0.0.1 --port 0 --no-open > "$evidence/host.log" 2>&1 &
 server=$!
 
 cleanup() {
   local status=$?
   trap - EXIT
-  kill -s INT -- "-$server" 2>/dev/null || true
+  if [[ ! -e "$evidence/host-stop-requested" ]]; then
+    kill -s INT -- "-$server" 2>/dev/null || true
+  fi
   for (( attempt=0; attempt<30; attempt++ )); do
     if ! kill -0 -- "-$server" 2>/dev/null; then break; fi
     sleep 1
@@ -31,7 +33,11 @@ cleanup() {
     status=1
   fi
   wait "$server" 2>/dev/null || true
-  node "$scripts/review.mjs" "$project" "$dsh_home" "$evidence" || status=1
+  if node "$scripts/review.mjs" "$project" "$dsh_home" "$evidence"; then
+    node "$scripts/score-final.mjs" "$project" "$evidence" > "$evidence/final.log" 2>&1 || status=1
+  else
+    status=1
+  fi
   exit "$status"
 }
 trap cleanup EXIT

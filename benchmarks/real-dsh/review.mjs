@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { join } from 'node:path'
@@ -41,11 +42,17 @@ if (existsSync(sessionDir)) {
       const role = events.some(row => row.type === 'subagent/descriptor') ? 'worker' : 'lead'
       const models = new Set()
       const tools = new Set()
+      const systemPrompts = []
       let outputTokens = 0, requests = 0
       for (const { type, seq, time, data } of events) {
         if (type === 'request/context') {
           models.add(`${data.provider}/${data.model}`)
           requests++
+        }
+        if (type === 'system/message') {
+          const text = data.message?.content?.filter(block => block.type === 'text').map(block => block.text).join('\n') ?? ''
+          systemPrompts.push({ seq, sha256: createHash('sha256').update(text).digest('hex'),
+            fleetLead: text.includes('# Fleet Lead'), fleetWorker: text.includes('# Fleet Worker') })
         }
         if (type === 'tool/call') tools.add(data.name)
         if (type === 'assistant/message') outputTokens += data.usage?.outputTokens ?? 0
@@ -54,7 +61,7 @@ if (existsSync(sessionDir)) {
         const text = content?.filter(block => block.type === 'text').map(block => block.text).join('\n')
         if (text || type === 'turn/end') timeline.push({ session, role, seq, time, type, ...(text ? { text } : { reason: data.reason }) })
       }
-      sessions.push({ session, role, models: [...models], tools: [...tools], requests, outputTokens, events: events.length })
+      sessions.push({ session, role, models: [...models], tools: [...tools], requests, outputTokens, events: events.length, systemPrompts })
     }
   }
 }
@@ -95,7 +102,11 @@ save('review.json', {
     type: item.type, visibleInLeadJournal: leadTimeline.some(row => row.type === 'user/message' && row.text.includes(item.text)),
   })),
   stopEvidence, replyAfterResume: reply ?? null,
-  approvedCandidate: run.candidate ?? null,
+  finalCandidate: run.candidate ?? null,
+  submission: run.submission ?? null,
+  nativeClosingSummaries: leadTimeline.filter(item => item.type === 'user/message' && item.text.startsWith('Background subagent ')).length,
+  evaluationRequests: hub.filter(item => item.kind === 'evaluation-request').length,
+  evaluationResults: hub.filter(item => item.kind === 'evaluation-result').length,
   contributingWorkers: [...new Set(contributors)].filter(id => workerIds.has(id)),
 })
 assert.ok(listenerClosed && temporaryWorktrees.length === 0, 'DSH cleanup is incomplete')

@@ -5,12 +5,15 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
-import { cases, leadPrompt } from './cases.mjs'
+import { cases } from './cases.mjs'
+import { openEvaluation } from './evaluation.mjs'
 
 const [workload, project, evidence, materials, hostProcessGroup] = process.argv.slice(2)
 const task = cases[workload]
 assert.ok(task, 'Choose pastel, fatex or frontier')
-const budgetMs = 60 * 60 * 1000
+const workSeconds = Number(process.env.FLEET_BENCH_WORK_SECONDS ?? 3600)
+assert.ok(Number.isSafeInteger(workSeconds) && workSeconds >= 1 && workSeconds <= 3600, 'Work window must be between 1 and 3600 seconds')
+const budgetMs = workSeconds * 1000
 const log = join(evidence, 'host.log')
 const git = (...args) => execFileSync('git', args, { cwd: project, timeout: 5000 })
 const baseline = git('rev-parse', 'HEAD').toString().trim()
@@ -65,7 +68,7 @@ async function openWorkspace(page, url) {
   await path.fill(project)
   await path.press('Enter')
   await page.getByRole('button', { name: 'Open', exact: true }).click()
-  const input = page.locator('[data-composer-input][contenteditable="true"]').first()
+  const input = page.locator('[data-composer-input][contenteditable="true"]:visible').first()
   await input.waitFor({ timeout: 30000 })
   return input
 }
@@ -76,8 +79,16 @@ context.setDefaultTimeout(5000)
 const page = await context.newPage()
 let consolePage, state, started, finished, candidate, failure, judge, timer
 let hint = false, interrupted = false, resumed = false
-let checkpoint, completedAt, progress = ''
+let checkpoint, selectedAt, submission, timedOut = false, progress = ''
 const stop = page.getByRole('button', { name: 'Stop generating', exact: true }).first()
+let hostStopping = false
+function stopHost() {
+  if (!hostProcessGroup || hostStopping) return
+  hostStopping = true
+  writeFileSync(join(evidence, 'host-stop-requested'), '', { mode: 0o600 })
+  try { process.kill(-Number(hostProcessGroup), 'SIGINT') }
+  catch (error) { if (error.code !== 'ESRCH') failure ??= error.message }
+}
 const trace = () => page.locator('body').innerText()
 async function inspectWorkerChats(workers) {
   const chats = {}
@@ -88,7 +99,7 @@ async function inspectWorkerChats(workers) {
       const panel = page.locator('[data-subagent-panel]')
       const button = panel.getByRole('button', { name: `Open ${worker.name ?? 'Fleet Worker'} in sidebar`, exact: true }).first()
       await button.click({ timeout: 2500 })
-      const chat = page.locator('[data-sidebar-chat]').filter({ hasText: `You are a Fleet Worker, ID ${worker.id}` }).first()
+      const chat = page.locator(`[data-sidebar-chat] [data-conversation-session="${worker.id}"]`).first()
       await chat.waitFor({ timeout: 3500 })
       chats[worker.id] = { name: worker.name, text: await chat.innerText() }
     } catch (error) {
@@ -99,10 +110,7 @@ async function inspectWorkerChats(workers) {
   writeFileSync(join(evidence, 'browser-worker-chats.json'), JSON.stringify(chats, null, 2) + '\n', { mode: 0o600 })
 }
 try {
-  if (workload === 'frontier') {
-    const { openTraining } = await import('./frontier.mjs')
-    judge = await openTraining(evidence)
-  }
+  judge = await openEvaluation(workload, project, evidence)
   const url = await hostUrl()
   const input = await openWorkspace(page, url)
   async function send(type, text, steer = false) {
@@ -112,14 +120,13 @@ try {
   }
   started = performance.now()
   timer = setTimeout(() => {
+    timedOut = true
     record('deadline')
-    if (hostProcessGroup) {
-      try { process.kill(-Number(hostProcessGroup), 'SIGINT') }
-      catch (error) { if (error.code !== 'ESRCH') console.error(error.message) }
-    }
+    stopHost()
     void browser.close().catch(() => undefined)
   }, budgetMs)
-  await send('initial-message', leadPrompt(task, materials))
+  judge.start(workSeconds)
+  await send('initial-message', 'Use Fleet to run this benchmark. ' + task.prompt(materials))
 
   while (performance.now() - started < budgetMs) {
     const elapsed = performance.now() - started
@@ -135,24 +142,24 @@ try {
       consolePage = await context.newPage()
       await consolePage.goto(new URL(`/dsh-fleet/ui?fleet=${state.id}`, url).href)
     }
-    if (judge && state) {
-      const feedback = await judge.poll(state, baseline)
-      if (feedback) await send('official-train-feedback', feedback, await stop.isVisible())
-    }
     const active = await stop.isVisible()
-    if (!hint && (state?.workers.some(worker => worker.branch) || elapsed >= 90_000)) {
-      await send('user-hint', task.hint, active)
-      hint = true
-    } else if (hint && !checkpoint && (!active || elapsed >= 240_000)) {
-      await send('user-checkpoint', 'Could you pause and give me a detailed status update on the work underway, including what Fleet has verified and the biggest unresolved problem?')
-      checkpoint = performance.now()
-    } else if (checkpoint && !interrupted && active) {
-      await stop.click()
-      record('user-stop')
-      interrupted = true
-    } else if (checkpoint && !resumed && !active && (interrupted || performance.now() - checkpoint > 12_000)) {
-      await send('user-resume', 'Resume the benchmark on this same Fleet. Give me a short status update now, including what changed after my request, then continue coordinating and deliver the best reviewable candidate.')
-      resumed = true
+    try {
+      if (!hint && (state?.workers.some(worker => worker.branch) || elapsed >= 90_000)) {
+        await send('user-hint', task.hint, active)
+        hint = true
+      } else if (hint && !checkpoint && (!active || elapsed >= 240_000)) {
+        await send('user-checkpoint', 'Could you pause and give me a detailed status update on the work underway, including what Fleet has verified and the biggest unresolved problem?')
+        checkpoint = performance.now()
+      } else if (checkpoint && !interrupted && active) {
+        await stop.click({ timeout: 2500 })
+        record('user-stop')
+        interrupted = true
+      } else if (checkpoint && !resumed && !active && (interrupted || performance.now() - checkpoint > 12_000)) {
+        await send('user-resume', 'Resume the benchmark on this same Fleet. Give me a short status update now, including what changed after my request, then continue coordinating and deliver the best reviewable candidate.')
+        resumed = true
+      }
+    } catch (error) {
+      if (!timedOut) record('browser-interaction-retry', { message: error.message.split('\n')[0] })
     }
     if (resumed && current && !applied) {
       assert.match(current.candidateSha, /^[a-f0-9]{40}$/)
@@ -164,25 +171,27 @@ try {
         record('user-approval', { candidate: current.candidateSha })
       }
     }
-    if (applied) {
-      candidate = applied.candidateSha
-      completedAt ??= performance.now()
-      if (resumed && (!active || performance.now() - completedAt > 90_000)) break
+    submission = judge.selected()
+    if (submission) {
+      selectedAt ??= performance.now()
+      if (!active || performance.now() - selectedAt > 45_000) break
     }
     await delay(750)
   }
   assert.equal(git('rev-parse', 'HEAD').toString().trim(), baseline, 'User HEAD changed')
   assert.deepEqual(readFileSync(join(project, '.git/index')), index, 'User index changed')
-  assert.ok(candidate, 'The deadline expired before an approved candidate was applied')
 } catch (error) {
-  failure = error.message
+  if (!timedOut) failure = error.message
 } finally {
   finished = performance.now()
   state = fleetState() ?? state
-  candidate ??= state?.events.findLast(item => item.kind === 'apply' && item.data.ok)?.data.candidateSha
+  submission ??= judge?.freeze(state, baseline, timedOut || !failure ? 'deadline' : 'early-stop')
+  candidate = submission?.candidate
+  if (!candidate) failure ??= 'No eligible candidate was selected or verified before the work window ended'
   writeFileSync(join(evidence, 'browser.txt'), await trace().catch(() => ''), { mode: 0o600 })
   if (state?.workers.length) await inspectWorkerChats(state.workers).catch(() => undefined)
   clearTimeout(timer)
+  stopHost()
   if (consolePage) {
     writeFileSync(join(evidence, 'console.txt'), await consolePage.locator('body').innerText().catch(() => ''), { mode: 0o600 })
   }
@@ -194,7 +203,7 @@ try {
   }
   writeFileSync(join(evidence, 'run.json'), JSON.stringify({
     workload, task: task.id, baseline, fleetId: state?.id, workers: state?.workers,
-    candidate, browserHint: hint, browserStop: interrupted, browserResume: resumed,
+    candidate, submission, timedOut, workSeconds, browserHint: hint, browserStop: interrupted, browserResume: resumed,
     elapsedSeconds: started && (finished - started) / 1000, failure,
   }, null, 2) + '\n', { mode: 0o600 })
 }
