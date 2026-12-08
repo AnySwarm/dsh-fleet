@@ -36,6 +36,7 @@ function fleetState() {
   try {
     return {
       id,
+      teamRepo: join(fleetPath, id, 'team.git'),
       workers: db.prepare('SELECT id, name, state, branch FROM _fleet_workers ORDER BY name').all(),
       candidates: db.prepare('SELECT candidateSha, rulesVersion, workerId, summary FROM _fleet_verified').all(),
       rules: db.prepare('SELECT version, checks FROM _fleet_rules ORDER BY version').all(),
@@ -43,6 +44,11 @@ function fleetState() {
         .map(row => ({ seq: row.seq, kind: row.kind, data: JSON.parse(row.body) })),
     }
   } finally { db.close() }
+}
+
+function candidateAuthors(teamRepo, sha) {
+  const args = ['--git-dir', teamRepo, 'log', '--no-merges', '--format=%an', `refs/dsh-fleet/base..${sha}`]
+  return new Set(execFileSync('git', args, { encoding: 'utf8', timeout: 3000 }).trim().split('\n'))
 }
 
 function journalMetrics() {
@@ -82,17 +88,23 @@ function checkBusiness() {
     for (const file of ['orbits.md', 'counting.md', 'edge-cases.md', 'enumeration.mjs']) assert.ok(existsSync(join(root, file)), file)
     assert.match(readFileSync(join(root, 'counting.md'), 'utf8'), /\b30\b/)
   }
+  const check = (...paths) => execFileSync(process.execPath, ['--test', '--test-reporter=tap', ...paths], {
+    cwd: root, encoding: 'utf8', timeout: 10_000,
+  })
+  const passed = output => Number(/# pass (\d+)/.exec(output)?.[1] ?? 0)
+  let additionalTests = 0
   if (workload === 'coding') {
     assert.ok(existsSync(join(root, 'authentication.md')))
-    assert.ok(readdirSync(join(root, 'checks')).some(file => !['unit.mjs', 'contract.mjs'].includes(file)))
+    const added = readdirSync(join(root, 'checks'))
+      .filter(file => file.endsWith('.mjs') && !['unit.mjs', 'contract.mjs'].includes(file))
+    assert.ok(added.length > 0, 'Expected test files from the testing Worker')
+    additionalTests = passed(check(...added.map(file => join('checks', file))))
   }
-  const check = path => execFileSync(process.execPath, ['--test', '--test-reporter=tap', path], { cwd: root, encoding: 'utf8', timeout: 10_000 })
   const unit = check('checks/unit.mjs')
   const contract = workload === 'compat' || workload === 'coding' ? check('checks/contract.mjs') : ''
-  const passed = output => Number(/# pass (\d+)/.exec(output)?.[1] ?? 0)
   return workload === 'research'
     ? JSON.parse(execFileSync(process.execPath, ['evaluate.mjs'], { cwd: root, encoding: 'utf8', timeout: 10_000 }))
-    : { unitTests: passed(unit), contractTests: passed(contract) }
+    : { unitTests: passed(unit), contractTests: passed(contract), ...(additionalTests && { additionalTests }) }
 }
 
 async function browserUrl() {
@@ -146,13 +158,16 @@ try {
         consolePage = await context.newPage()
         await consolePage.goto(new URL(`/dsh-fleet/ui?fleet=${observed.id}`, url).toString())
       }
-      const approval = page.getByRole('button', { name: 'Allow once', exact: true }).first()
+      const currentCandidate = observed?.events.findLast(row => row.kind === 'integration')?.data
+      const approval = page.locator('[data-approval-key]')
+        .filter({ hasText: `Apply the verified Fleet diff for ${currentCandidate?.candidateSha}` })
+        .getByRole('button', { name: 'Allow once', exact: true }).first()
       if (await approval.isVisible()) {
-        const contributing = new Set(observed?.candidates.map(row => row.workerId))
         const activeRules = observed?.rules.at(-1)
-        const currentCandidate = observed?.events.findLast(row => row.kind === 'integration')?.data
-        const ready = observed?.workers.length === expected && contributing.size === expected
-          && currentCandidate?.rulesVersion === activeRules?.version
+        const authors = currentCandidate && candidateAuthors(observed.teamRepo, currentCandidate.candidateSha)
+        const ready = observed?.workers.length === expected && authors
+          && observed.workers.every(worker => authors.has(`DSH Worker ${worker.id}`))
+          && currentCandidate.rulesVersion === activeRules?.version
           && (workload !== 'compat' || observed.events.some(row => row.kind === 'integration-rejected' && row.data.code === 'CHECK_FAILED')
             && activeRules?.version > 1 && JSON.parse(activeRules.checks).includes('api-contract'))
         if (ready) {

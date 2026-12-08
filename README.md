@@ -4,7 +4,7 @@
 
 ## Install in DSH Web
 
-The verified host is `@deepseek-ai/dsh@0.2.2-rc.5`, which requires Node.js 24.9 or later. The plugin declares `dsh.client.platform` as `"web"`, the format this host accepts. Fleet's local Worker shell uses Linux Bubblewrap with working user namespaces. Use an existing DSH provider and select its model in the Lead Session. Fleet defaults to a capacity of four Workers and inherits the Lead's model unless a spawn specifies another model or provider.
+The verified host is `@deepseek-ai/dsh@0.2.2-rc.5`, which requires Node.js 24.9 or later. The plugin declares `dsh.client.platform` as `"web"`, the format this host accepts. The Console is mounted on the DSH Web server and its browser assets have no DSH client-module dependencies. Fleet's local Worker shell uses Linux Bubblewrap with working user namespaces. Use an existing DSH provider and select its model in the Lead Session. Fleet defaults to a capacity of four Workers and inherits the Lead's model unless a spawn specifies another model or provider.
 
 From the plugin checkout, run `npm ci` and `npm pack`. Install the archive with `npx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile web add file:/absolute/path/to/anyswarm-dsh-fleet-0.1.0.tgz`. The installer invokes `pnpm`. Open `npx @deepseek-ai/dsh@0.2.2-rc.5 web` in the project, select the Git workspace, and ask the Lead to use Fleet Workers. The Lead can use `fleet_modules` to discover operations and the read-only Console URL. `fleet_apply` asks the user to approve an exact verified commit before changing the project's working tree.
 
