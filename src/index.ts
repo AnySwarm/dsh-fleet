@@ -1,193 +1,334 @@
-import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { Service, type Context } from '@deepseek-ai/cordis'
-import type { SubagentActivation, SubagentActivationSpec } from '@deepseek-ai/dsh-subagent'
+import type { SubagentActivationSpec } from '@deepseek-ai/dsh-subagent'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-working-directory'
+import { git } from './git-command.js'
+import { createFleet, type Fleet } from './hub/fleet.js'
+import { HubServer } from './hub/server.js'
+import type { WorkerSession, WorkerStart } from './modules/agent.js'
+import type { FleetMessage } from './modules/message.js'
+import { installConsole } from './plugins/console-plugin.js'
+import { confinedCommand } from './providers/confined-command.js'
+import { LocalWorktreeProvider } from './providers/local-worktree.js'
+export { createFleet, type Fleet, type FleetOptions } from './hub/fleet.js'
+export { HubServer } from './hub/server.js'
+export type { AgentRuntime, WorkerSession, WorkerStart } from './modules/agent.js'
+export { LocalWorktreeProvider } from './providers/local-worktree.js'
+export type { WorkspaceHandle, WorkspaceProvider } from './providers/workspace-provider.js'
 
-const runFile = promisify(execFile)
-const spawnTool = 'fleet_w0_spawn'
-const writeTool = 'fleet_w0_write'
-const hubTool = 'fleet_w0_hub'
+type DshAgent = SubagentActivationSpec['parent']
+type SessionId = DshAgent['id']
 
-type WorkerSession = NonNullable<SubagentActivationSpec['childId']>
+interface Config {
+  readonly host?: string
+  readonly port?: number
+  readonly maxWorkers?: number
+  readonly setupCommand?: readonly [string, ...string[]]
+}
 
-interface SpikeWorker {
-  readonly id: WorkerSession
-  readonly path: string
+interface Binding {
+  readonly fleet: Fleet
+  lead: DshAgent
+}
+
+interface LiveWorker {
+  readonly fleet: Fleet
   readonly token: string
-  activation?: SubagentActivation
-  hubCalls: number
-  refusedWrites: number
+  readonly workspace: string
+  readonly gitDir: string
+  readonly activity: WorkerStart['activity']
+  archive?: Promise<void>
+}
+
+const workerTools = ['fleet', 'fleet_modules', 'fleet_shell']
+const output = {
+  schema: { type: 'json' as const },
+  render: (_args: unknown, value: unknown) => [{ type: 'text' as const, text: JSON.stringify(value) }],
 }
 
 declare module '@deepseek-ai/cordis' {
-  interface Context {
-    fleetHub: FleetHubService
+  interface Context { fleetHub: FleetHubService }
+}
+
+function userMessage(message: FleetMessage): Parameters<DshAgent['followup']>[0] {
+  return {
+    role: 'user', source: { kind: 'user' },
+    id: randomUUID() as Parameters<DshAgent['followup']>[0]['id'],
+    content: [{ type: 'text', text: `[Fleet ${message.kind} from ${message.from}, message ${message.seq}]\n${message.text}` }],
   }
 }
 
 export class FleetHubService extends Service {
-  static inject = ['tools', 'subagents', 'workingDirectory']
+  static inject = ['tools', 'subagents', 'workingDirectory', 'agents']
 
-  private readonly workers = new Map<string, SpikeWorker>()
-  private hubUrl = ''
+  private readonly hub = new HubServer(error => this.report(error))
+  private readonly providers: LocalWorktreeProvider
+  private readonly fleets = new Map<string, Binding>()
+  private readonly leads = new Map<string, Binding>()
+  private readonly starting = new Map<string, Promise<Binding>>()
+  private readonly workers = new Map<string, LiveWorker>()
+  private disposing = false
 
-  constructor(ctx: Context) {
+  constructor(ctx: Context, private readonly config: Config = {}) {
     super(ctx, 'fleetHub')
+    this.providers = new LocalWorktreeProvider(config.setupCommand)
   }
 
   protected async [Service.init](): Promise<void> {
+    const maxWorkers = this.config.maxWorkers ?? 4
+    if (!Number.isInteger(maxWorkers) || maxWorkers < 1 || maxWorkers > 32) throw new Error('maxWorkers must be between 1 and 32')
     await this.ctx.effect(async () => {
-      const server = createServer((req, res) => {
-        if (req.method === 'GET' && req.url === '/v1/health') {
-          res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}')
-          return
-        }
-        const worker = [...this.workers.values()].find(entry => `Bearer ${entry.token}` === req.headers.authorization)
-        if (!worker) {
-          res.writeHead(401).end()
-          return
-        }
-        if (req.method !== 'GET' || req.url !== '/v1/spike') {
-          res.writeHead(404).end()
-          return
-        }
-        worker.hubCalls++
-        res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ workerId: worker.id }))
-      })
-      await new Promise<void>((accept, reject) => {
-        server.once('error', reject)
-        server.listen(0, '127.0.0.1', () => {
-          server.removeListener('error', reject)
-          accept()
-        })
-      })
-      const address = server.address()
-      if (address === null || typeof address === 'string') throw new Error('Expected a TCP Hub listener')
-      this.hubUrl = `http://127.0.0.1:${address.port}`
-      return () => new Promise<void>(accept => {
-        server.close(() => accept())
-        server.closeAllConnections()
-      })
-    }, 'dsh-fleet Hub listener')
+      await this.hub.listen(this.config.host, this.config.port)
+      return async () => {
+        this.disposing = true
+        await this.hub.close()
+        await Promise.allSettled(this.starting.values())
+        const result = await Promise.allSettled([...this.fleets.values()].map(({ fleet }) => fleet.close()))
+        this.fleets.clear()
+        this.leads.clear()
+        for (const item of result) if (item.status === 'rejected') this.report(item.reason)
+      }
+    }, 'dsh-fleet lifecycle')
 
     this.ctx.tools.guard(exec => {
-      const worker = this.workers.get(exec.agent?.id ?? '')
-      if (!worker) return undefined
-      if (exec.name === hubTool) return undefined
-      if (exec.name === writeTool && typeof exec.arguments === 'object' && exec.arguments !== null
-        && 'path' in exec.arguments && exec.arguments.path === 'worker-marker.txt') return undefined
-      if (exec.name === writeTool) worker.refusedWrites++
-      return 'Fleet spike Workers can only write worker-marker.txt in their assigned worktree and call the Hub probe.'
+      if (!this.workers.has(exec.agent?.id ?? '')) return undefined
+      if (!workerTools.includes(exec.name)) return 'Fleet Workers are confined to the Fleet tools and workspace shell.'
+      return undefined
     })
+    this.ctx.on('agent/created', ({ agent }) => {
+      if (this.workers.has(agent.id)) agent.ctx.tools.restrict({ allow: workerTools })
+      return undefined
+    }, { global: true })
+    this.ctx.on('agent/status', ({ agent, status }) => {
+      this.workers.get(agent.id)?.activity(status === 'idle' ? 'waiting' : 'running')
+    }, { global: true })
+    this.ctx.on('session/event', (session, event) => {
+      if (event.type === 'turn/end' && event.data.reason.kind === 'error') this.workers.get(session.id)?.activity('failed')
+    }, { global: true })
+    this.ctx.on('agent/disposed', ({ agent }) => {
+      const worker = this.workers.get(agent.id)
+      if (worker) this.archiveWorker(agent, worker)
+      const binding = this.leads.get(agent.id)
+      if (binding && !this.disposing && binding.lead === agent) binding.fleet.agents.disconnect()
+    }, { global: true })
+    this.registerTools()
+    this.ctx.inject(['webServer', 'connection'], async ctx => installConsole(ctx, this))
+  }
 
+  consoleFleets(): { id: string, projectRoot: string }[] {
+    return [...this.fleets.values()].map(({ fleet }) => ({ id: fleet.id, projectRoot: fleet.projectRoot }))
+  }
+
+  consoleFleet(id: string): Fleet | undefined {
+    return this.fleets.get(id)?.fleet
+  }
+
+  private registerTools(): void {
     const service = this
-    this.ctx.tools.register(defineTool({
-      name: spawnTool,
-      description: 'Start a live Fleet spike Worker in a Git worktree. The Worker tests path confinement and the HTTP Hub.',
-      parameters: {},
-      output: {
-        schema: { type: 'json' },
-        render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
-      },
-      async execute(_args, exec) {
-        if (!exec.agent) throw new Error('A Lead Session is required')
-        return service.spawn(exec.agent, exec.signal)
-      },
-    }), { when: ({ agent }) => agent !== undefined && agent.session.header.origin !== 'subagent' })
+    const visible = ({ agent }: { agent?: DshAgent }) => agent !== undefined
+      && (this.workers.has(agent.id) || agent.session.header.origin !== 'subagent')
+    const leadOnly = ({ agent }: { agent?: DshAgent }) => Boolean(agent && agent.session.header.origin !== 'subagent')
 
     this.ctx.tools.register(defineTool({
-      name: writeTool,
-      description: 'Create worker-marker.txt relative to your assigned working directory. A path outside it is denied.',
-      parameters: { path: { type: 'string', required: true } },
-      output: {
-        schema: { type: 'json' },
-        render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+      name: 'fleet',
+      description: 'Call a Fleet Hub operation. Use agent.spawn {name,prompt} to delegate in parallel, agent.list {} for each Worker ID and branch, '
+        + 'message.send {to,text} to coordinate, git.submit {branch,summary} from a Worker, and git.preview {} from the Lead. Use fleet_modules to discover schemas.',
+      parameters: {
+        module: { type: 'string', required: true }, operation: { type: 'string', required: true },
+        input: { type: 'json', required: true },
+      }, output,
+      async execute(args, exec) {
+        const agent = service.requireAgent(exec.agent)
+        const { fleet, token } = await service.identity(agent, exec.signal)
+        if (![args.module, args.operation].every(name => /^[A-Za-z0-9_-]{1,96}$/.test(name))) throw new Error('Invalid Hub operation')
+        return service.http(fleet, token, `/modules/${args.module}/${args.operation}`, exec.signal, args.input)
       },
-      async execute({ path }, exec) {
-        if (!exec.agent) throw new Error('A Fleet Worker Session is required')
-        const worker = service.requireWorker(exec.agent.id)
-        const cwd = await service.ctx.workingDirectory.ensure(exec.agent, exec.signal)
-        if (cwd !== worker.path || path !== 'worker-marker.txt') throw new Error('Unexpected Worker directory or path')
-        await writeFile(join(cwd, path), `${worker.id}\n`, { flag: 'wx', signal: exec.signal })
-        return { cwd, path }
+    }), { when: visible })
+    this.ctx.tools.register(defineTool({
+      name: 'fleet_modules',
+      description: 'List the Fleet ID, available modules, and role-authorized operations with input schemas.',
+      parameters: {}, output,
+      async execute(_args, exec) {
+        const { fleet, token } = await service.identity(service.requireAgent(exec.agent), exec.signal)
+        const modules = await service.http(fleet, token, '/modules', exec.signal)
+        return { fleetId: fleet.id, console: `/dsh-fleet/ui?fleet=${fleet.id}`, modules }
+      },
+    }), { when: visible })
+    this.ctx.tools.register(defineTool({
+      name: 'fleet_shell', description: 'Run a shell command in your assigned Fleet Worktree. Use Git commands here to fetch, commit, and push your branch.',
+      parameters: { command: { type: 'string', required: true } }, output, timeoutMs: 125_000,
+      async execute({ command }, exec) {
+        const worker = service.workers.get(exec.agent?.id ?? '')
+        if (!worker) throw new Error('A Fleet Worker is required')
+        return { ...await confinedCommand(worker.workspace, worker.gitDir, ['/bin/bash', '--noprofile', '--norc', '-c', command], exec.signal, 16_384) }
       },
     }), { when: ({ agent }) => this.workers.has(agent?.id ?? '') })
     this.ctx.tools.register(defineTool({
-      name: hubTool,
-      description: 'Send an authenticated HTTP request to the Fleet spike Hub.',
-      parameters: {},
-      output: {
-        schema: { type: 'json' },
-        render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+      name: 'fleet_apply', description: 'Request explicit user approval for the exact verified Fleet candidate, then apply it to the original working tree.',
+      parameters: { candidateSha: { type: 'string' } }, output,
+      async execute({ candidateSha }, exec) {
+        const agent = service.requireAgent(exec.agent)
+        if (!leadOnly({ agent })) throw new Error('Only the Lead can apply a verified diff')
+        const { fleet, token } = await service.identity(agent, exec.signal)
+        const candidate = candidateSha ?? await fleet.git.head()
+        const patch = await fleet.git.diff(candidate)
+        const approval = service.ctx.get('approval')
+        if (!approval) throw new Error('The DSH human approval service is unavailable')
+        if (!patch.length) return { ok: true, candidateSha: candidate, paths: [] }
+        const decision = await approval.request({ agent, toolName: 'fleet_apply', callId: exec.callId, signal: exec.signal,
+          reason: `Apply the verified Fleet diff for ${candidate} to ${fleet.projectRoot}? Your Git index will be preserved.` })
+        if (decision !== 'allowed-once') return { ok: false, code: 'APPROVAL_REQUIRED', decision }
+        return service.http(fleet, token, '/modules/git/apply', exec.signal, { candidateSha: candidate, approvalId: fleet.grantApply(candidate) })
       },
-      async execute(_args, exec) {
-        const worker = service.requireWorker(exec.agent?.id)
-        const response = await fetch(`${service.hubUrl}/v1/spike`, {
-          headers: { Authorization: `Bearer ${worker.token}` },
-          signal: exec.signal,
-        })
-        if (!response.ok) throw new Error(`Hub request failed (${response.status})`)
-        const result: unknown = await response.json()
-        if (typeof result !== 'object' || result === null || !('workerId' in result) || result.workerId !== worker.id) {
-          throw new Error('Unexpected Hub response')
-        }
-        return { workerId: worker.id, httpStatus: response.status }
+    }), { when: leadOnly })
+    this.ctx.tools.register(defineTool({
+      name: 'fleet_reattach', description: 'Attach this Lead Session to an existing Fleet in the same project.',
+      parameters: { fleetId: { type: 'string', required: true } }, output,
+      async execute({ fleetId }, exec) {
+        const binding = service.fleets.get(fleetId)
+        if (!binding) throw new Error('Unknown Fleet')
+        const agent = service.requireAgent(exec.agent)
+        return service.http(binding.fleet, binding.fleet.leadToken, '/reattach', exec.signal, { sessionId: agent.id })
       },
-    }), { when: ({ agent }) => this.workers.has(agent?.id ?? '') })
-
+    }), { when: leadOnly })
   }
 
-  private requireWorker(id: string | undefined): SpikeWorker {
-    const worker = this.workers.get(id ?? '')
-    if (!worker) throw new Error('A Fleet Worker Session is required')
-    return worker
+  private requireAgent(agent: DshAgent | undefined): DshAgent {
+    if (!agent) throw new Error('A DSH Session is required')
+    return agent
   }
 
-  private async spawn(parent: SubagentActivationSpec['parent'], signal: AbortSignal) {
-    const cwd = await this.ctx.workingDirectory.ensure(parent, signal)
-    const { stdout } = await runFile('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, signal })
-    const area = join(stdout.trim(), 'dsh-fleet', 'w0')
-    const id = randomUUID() as WorkerSession
-    const path = join(area, `wt-${id}`)
-    const worker: SpikeWorker = { id, path, token: randomUUID(), refusedWrites: 0, hubCalls: 0 }
+  private async project(agent: DshAgent, signal?: AbortSignal): Promise<string> {
+    const cwd = await this.ctx.workingDirectory.ensure(agent, signal)
+    return (await git(cwd, ['rev-parse', '--show-toplevel'])).trimEnd()
+  }
 
-    await this.ctx.effect(async () => {
-      await mkdir(area, { recursive: true })
-      await runFile('git', ['worktree', 'add', '--detach', path, 'HEAD'], { cwd })
-      this.workers.set(id, worker)
-      return async () => {
-        try {
-          await worker.activation?.dispose()
-        } finally {
-          this.workers.delete(id)
-          await runFile('git', ['worktree', 'remove', '--force', path], { cwd })
-        }
+  private async identity(agent: DshAgent, signal: AbortSignal): Promise<{ fleet: Fleet, token: string }> {
+    const worker = this.workers.get(agent.id)
+    if (worker) return worker
+    if (agent.session.header.origin === 'subagent' || this.disposing) throw new Error('An active Fleet Lead is required')
+    let binding = this.leads.get(agent.id)
+    if (!binding) {
+      let opening = this.starting.get(agent.id)
+      if (!opening) {
+        opening = this.open(agent, signal).finally(() => this.starting.delete(agent.id))
+        this.starting.set(agent.id, opening)
       }
-    }, 'dsh-fleet spike worktree')
+      binding = await opening
+    }
+    return { fleet: binding.fleet, token: binding.fleet.leadToken }
+  }
 
-    worker.activation = await this.ctx.subagents.startActivation({
-      childId: id,
-      cwd: path,
-      delivery: 'caller',
-      label: 'Fleet W0 probe',
-      parent,
-      prompt: [{
-        type: 'text',
-        text: 'Run the three Fleet probe calls now. Call fleet_w0_write with path worker-marker.txt. '
-          + 'Then call that same tool with path ../outside-marker.txt to exercise the expected denial. '
-          + 'Finally call fleet_w0_hub to verify HTTP. Report the three actual tool outcomes.',
-      }],
-      provider: 'spawn',
-      signal,
+  private async open(lead: DshAgent, signal: AbortSignal): Promise<Binding> {
+    const id = randomUUID()
+    const projectRoot = await this.project(lead, signal)
+    const fleet = await createFleet({
+      id, projectRoot, hub: this.hub, workspaces: this.providers, maxWorkers: this.config.maxWorkers ?? 4,
+      runCheck: (cwd, check, signal) => confinedCommand(cwd, undefined, check.command, signal),
+      reportError: error => this.report(error),
+      runtime: {
+        start: options => this.startWorker(binding, options),
+        async deliverLead(message) { binding.lead.steer(userMessage(message)) },
+      },
+      reattach: async sessionId => {
+        const next = this.ctx.agents.get(sessionId as SessionId)
+        if (!next || next.session.header.origin === 'subagent' || await this.project(next) !== projectRoot) {
+          throw new Error('A live Lead rooted in the same project is required')
+        }
+        if (this.leads.has(next.id) && this.leads.get(next.id) !== binding) throw new Error('That Session already owns a Fleet')
+        this.leads.delete(binding.lead.id)
+        this.leads.set(next.id, binding)
+        binding.lead = next
+      },
     })
-    const result = await worker.activation.result
-    return { workerId: id, path, hubCalls: worker.hubCalls, refusedWrites: worker.refusedWrites, stopReason: result.stopReason }
+    const binding = { fleet, lead }
+    this.fleets.set(id, binding)
+    this.leads.set(lead.id, binding)
+    return binding
+  }
+
+  private async startWorker(binding: Binding, options: WorkerStart): Promise<WorkerSession> {
+    const { workspace, signal } = options
+    const { fleet, lead: parent } = binding
+    const id = workspace.workerId as SessionId
+    const gitUrl = `${this.hub.url}/git/${fleet.id}/team.git`
+    const gitDir = await this.providers.bindWorkerRemote(fleet.id, id, gitUrl, options.token)
+    this.workers.set(id, { fleet, token: options.token, workspace: workspace.workspacePath, gitDir, activity: options.activity })
+    const signals = new AbortController()
+    const agentOptions = { ...(options.model && { model: options.model }), ...(options.provider && { provider: options.provider }) }
+    const prefix = `You are a Fleet Worker, ID ${id}. Your Worktree is already your cwd and branch is ${workspace.branch}. `
+      + 'Use fleet_shell for worktree changes and Git, fleet for Hub operations, and fleet_modules for operation schemas. '
+      + `For coding changes run your own tests, commit and run git push origin ${workspace.branch}, then call git.submit with branch and summary. `
+      + 'A successful isolated test does not integrate a change. Report blockers and completed evidence via message.send to lead. '
+      + 'Finish your turn when work is done. The Hub wakes you when new work arrives.\n\n'
+    try {
+      const activation = await this.ctx.subagents.startActivation({
+        childId: id, cwd: workspace.workspacePath, provider: 'spawn', parent, signal, delivery: 'caller',
+        label: options.name ?? 'Fleet Worker', name: `fleet-${id.slice(0, 12)}`,
+        prompt: [{ type: 'text', text: prefix + options.prompt }], agentOptions,
+      })
+      void activation.result.then(result => {
+        if (result.stopReason === 'completed') options.activity('waiting')
+        else if (!signals.signal.aborted) options.activity('failed')
+      }, error => { this.report(error); options.activity('failed') })
+      let resumed: Awaited<ReturnType<Context['agents']['resume']>> | undefined
+      return {
+        send: async (message, state) => {
+          if (this.ctx.agents.get(parent.id) === parent && !resumed) {
+            await this.ctx.subagents.sendMessage(parent, id, [...userMessage(message).content], { signal: signals.signal })
+            return
+          }
+          const agent = this.ctx.agents.get(id) ?? (resumed = await this.ctx.agents.resume({ resumeSessionId: id, signal: signals.signal })).agent
+          agent.send(userMessage(message), state === 'running' ? 'next-step' : 'next-turn', true)
+        },
+        close: async () => {
+          signals.abort()
+          const agent = this.ctx.agents.get(id)
+          if (agent) {
+            agent.cancel({ kind: 'parent' })
+            await agent.whenIdle()
+            const worker = this.workers.get(id)
+            if (worker) this.archiveWorker(agent, worker)
+          }
+          try {
+            await activation.dispose()
+            await resumed?.dispose()
+          } finally {
+            await this.workers.get(id)?.archive
+            this.workers.delete(id)
+          }
+        },
+      }
+    } catch (error) {
+      this.workers.delete(id)
+      throw error
+    }
+  }
+
+  private archiveWorker(agent: DshAgent, worker: LiveWorker): void {
+    const directory = join(worker.fleet.directory, 'logs')
+    const contents = agent.session.snapshotEvents().map(event => JSON.stringify(event)).join('\n') + '\n'
+    worker.archive = (worker.archive ?? Promise.resolve())
+      .then(() => mkdir(directory, { recursive: true, mode: 0o700 }))
+      .then(() => writeFile(join(directory, `${agent.id}.jsonl`), contents, { mode: 0o600 }))
+      .catch(error => this.report(error))
+  }
+
+  private async http(fleet: Fleet, token: string, path: string, signal: AbortSignal, body?: unknown) {
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+    const response = await fetch(`${this.hub.url}/v1/fleets/${fleet.id}${path}`, {
+      method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers, signal,
+    })
+    if (response.status >= 500) this.ctx.logger.warn(`Fleet request failed (${response.status})`)
+    return response.json()
+  }
+
+  private report(error: unknown): void {
+    this.ctx.logger.warn(error instanceof Error ? error : new Error(String(error)))
   }
 }
 

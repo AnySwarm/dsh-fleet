@@ -1,0 +1,21 @@
+:root { font: 15px system-ui, sans-serif; color: #e4ecf4; background: #0e1720; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { max-width: 1200px; margin: auto; padding: clamp(16px, 4vw, 48px); }
+header { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 26px; }
+header a { color: #a0becc; flex-basis: 100%; }
+h1 { font-size: 1.9rem; margin: 0 auto 0 0; }
+h2 { font-size: 1.1rem; margin: 0 0 14px; }
+select, button { background: #213342; color: inherit; border: 1px solid #466177; padding: 6px 9px; border-radius: 5px; }
+output { color: #91dcbe; }
+main { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+section { background: #17232e; padding: 18px; border: 1px solid #2e4559; border-radius: 8px; min-width: 0; }
+.diff { grid-column: 1 / -1; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 7px 5px; border-bottom: 1px solid #33495b; overflow-wrap: anywhere; }
+th, time, #commit, #lead { color: #adbfce; }
+ol { padding: 0; margin: 0; list-style: none; max-height: 360px; overflow: auto; }
+li { padding: 8px 0; border-bottom: 1px solid #33495b; overflow-wrap: anywhere; }
+li p { margin: 5px 0; white-space: pre-wrap; }
+time { padding-left: 10px; font-size: .8rem; }
+pre { padding: 12px; border-radius: 5px; background: #0e1720; overflow: auto; max-height: 480px; margin-bottom: 0; }
+@media (max-width: 740px) { main { grid-template-columns: minmax(0, 1fr); } }

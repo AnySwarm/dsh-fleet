@@ -29,6 +29,7 @@ interface GitModuleOptions {
   readonly baseCommitSha: string
   readonly state: DatabaseSync
   readonly rules: () => VerificationRules
+  readonly runCheck?: typeof runCheck
 }
 
 export type SubmitResult =
@@ -75,14 +76,14 @@ function tail(buffer: Buffer): string {
   return Buffer.from(text).subarray(-outputLimit).toString('utf8').replace(/^\uFFFD+/, '')
 }
 
-function runCheck(cwd: string, check: VerificationCheck): Promise<{ ok: boolean, outputTail: string }> {
+function runCheck(cwd: string, check: VerificationCheck, signal?: AbortSignal): Promise<{ ok: boolean, outputTail: string }> {
   const [command, ...args] = check.command
   return new Promise(resolve => {
     let output: Buffer<ArrayBufferLike> = Buffer.alloc(0)
     function append(chunk: Buffer): void {
       output = Buffer.concat([output, chunk]).subarray(-outputLimit)
     }
-    const child = spawn(command, args, { cwd, env: gitEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(command, args, { cwd, env: gitEnvironment(), stdio: ['ignore', 'pipe', 'pipe'], signal })
     const timer = setTimeout(() => {
       append(Buffer.from('\nCheck timed out after 120 seconds.'))
       child.kill('SIGKILL')
@@ -118,7 +119,7 @@ export class GitModule {
     return (await git(this.options.bareRepoPath, ['rev-parse', '--verify', integrationRef])).trim()
   }
 
-  async submit(workerId: string, branch: string, summary: string): Promise<SubmitResult> {
+  async submit(workerId: string, branch: string, summary: string, signal?: AbortSignal): Promise<SubmitResult> {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(workerId) || branch !== `worker/${workerId}`) {
       throw new Error('Workers can only submit their own branch')
     }
@@ -126,6 +127,7 @@ export class GitModule {
     const branchSha = (await git(bareRepoPath, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`])).trim()
 
     for (let attempt = 0; attempt < 2; attempt++) {
+      signal?.throwIfAborted()
       const headSha = await this.head()
       const snapshot = rules()
       if (snapshot.checks.length === 0) return { ok: false, code: 'CHECKS_REQUIRED' }
@@ -143,7 +145,9 @@ export class GitModule {
         }
         const candidateSha = (await git(worktree, ['rev-parse', 'HEAD'])).trim()
         for (const check of snapshot.checks) {
-          const result = await runCheck(worktree, check)
+          signal?.throwIfAborted()
+          const result = await (this.options.runCheck ?? runCheck)(worktree, check, signal)
+          signal?.throwIfAborted()
           if (!result.ok) return { ok: false, code: 'CHECK_FAILED', failedCheck: check.id, outputTail: result.outputTail }
           if ((await git(worktree, ['rev-parse', 'HEAD'])).trim() !== candidateSha
             || paths(await git(worktree, ['diff', '--name-only', '-z', candidateSha])).length > 0) {
@@ -153,6 +157,7 @@ export class GitModule {
 
         // Publication, including the rules-version check, is synchronous. No
         // SQLite write lock is held while assembling the candidate or testing it.
+        signal?.throwIfAborted()
         if (rules().version !== snapshot.version || !moveIntegration(bareRepoPath, candidateSha, headSha)) continue
         const verified = { candidateSha, rulesVersion: snapshot.version, branch, workerId, summary }
         try {
@@ -191,23 +196,33 @@ export class GitModule {
     let preserve = false
     try {
       await writeFile(patchPath, await this.diff(sha), { mode: 0o600 })
-      const liveTree = await snapshotTree(projectRoot, this.root)
-      const updated = paths(await git(projectRoot, ['diff', '--name-only', '--no-renames', '-z', baseCommitSha, liveTree, '--']))
-      const conflicts = changed.filter(path => updated.some(live => path === live || path.startsWith(`${live}/`) || live.startsWith(`${path}/`)))
-      if (conflicts.length > 0) {
-        preserve = true
-        return { ok: false, code: 'WORKSPACE_CONFLICT', conflicts, patchPath }
+      let conflicts = await this.workingTreeConflicts(changed)
+      if (conflicts.length === 0) {
+        // Git checks the complete patch before installing it. --no-index keeps
+        // the user's staging area out of both the check and the write.
+        try {
+          await git(projectRoot, ['apply', '--no-index', '--', patchPath])
+          return { ok: true, candidateSha: sha, paths: changed }
+        } catch (error) {
+          conflicts = await this.workingTreeConflicts(changed)
+          if (conflicts.length === 0) throw error
+        }
       }
-      // Git checks the complete patch before installing it. --no-index keeps
-      // the user's staging area out of both the check and the write.
-      await git(projectRoot, ['apply', '--no-index', '--', patchPath])
-      return { ok: true, candidateSha: sha, paths: changed }
+      preserve = true
+      return { ok: false, code: 'WORKSPACE_CONFLICT', conflicts, patchPath }
     } catch (error) {
       preserve = true
       throw new Error(`Unable to apply verified patch; it is saved at ${patchPath}`, { cause: error })
     } finally {
       if (!preserve) await rm(directory, { recursive: true, force: true })
     }
+  }
+
+  private async workingTreeConflicts(changed: string[]): Promise<string[]> {
+    const { projectRoot, baseCommitSha } = this.options
+    const liveTree = await snapshotTree(projectRoot, this.root)
+    const updated = paths(await git(projectRoot, ['diff', '--name-only', '--no-renames', '-z', baseCommitSha, liveTree, '--']))
+    return changed.filter(path => updated.some(live => path === live || path.startsWith(`${live}/`) || live.startsWith(`${path}/`)))
   }
 
   private async verifiedSha(candidateSha?: string): Promise<string> {

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fleet Console</title>
+  <link rel="stylesheet" href="/dsh-fleet/style.css">
+  <script type="module" src="/dsh-fleet/app.js"></script>
+</head>
+<body>
+  <header>
+    <a href="/">DeepSeek Harness</a>
+    <h1>Fleet Console</h1>
+    <label>Fleet <select id="fleets"></select></label>
+    <button type="button" id="refresh">Refresh</button>
+    <output id="connection" role="status">Connecting</output>
+  </header>
+  <main>
+    <section aria-labelledby="workers-title">
+      <h2 id="workers-title">Workers</h2>
+      <p id="lead"></p>
+      <table><thead><tr><th scope="col">Worker</th><th scope="col">State</th><th scope="col">Branch</th></tr></thead><tbody id="workers"></tbody></table>
+    </section>
+    <section aria-labelledby="messages-title">
+      <h2 id="messages-title">Messages</h2>
+      <ol id="messages" aria-live="polite"></ol>
+    </section>
+    <section class="diff" aria-labelledby="diff-title">
+      <h2 id="diff-title">Verified diff</h2>
+      <p id="commit"></p>
+      <pre id="diff" tabindex="0"></pre>
+    </section>
+  </main>
+</body>
+</html>

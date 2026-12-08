@@ -67,6 +67,9 @@ export class LocalWorktreeProvider implements WorkspaceProvider {
       await git(bareRepoPath, ['update-ref', 'refs/dsh-fleet/base', baseCommitSha])
       await writeFile(join(bareRepoPath, 'hooks', 'pre-receive'), `#!/bin/sh
 while read -r old new ref; do
+  if [ -n "$DSH_FLEET_WORKER" ] && [ "$ref" != "refs/heads/worker/$DSH_FLEET_WORKER" ]; then
+    echo "Fleet push denied for $ref" >&2; exit 1
+  fi
   case "$ref" in
     refs/heads/worker/*) ;;
     *) echo "Fleet push denied for $ref" >&2; exit 1 ;;
@@ -96,6 +99,9 @@ done
       const commit = await git(fleet.bareRepoPath, ['rev-parse', '--verify', '--end-of-options', `${baseRef}^{commit}`])
       const format = (await git(fleet.bareRepoPath, ['rev-parse', '--show-object-format'])).trim()
       await git(repo, ['init', '--bare', `--object-format=${format}`])
+      await git(repo, ['config', 'user.name', `DSH Worker ${workerId}`])
+      await git(repo, ['config', 'user.email', 'worker@dsh-fleet.localhost'])
+      await git(repo, ['config', 'commit.gpgSign', 'false'])
       await git(repo, ['remote', 'add', 'origin', fleet.bareRepoPath])
       await git(repo, ['fetch', '--no-tags', 'origin', commit.trim()])
       await git(repo, ['worktree', 'add', '-b', branch, path, 'FETCH_HEAD'])
@@ -119,6 +125,14 @@ done
     await git(workspace.repo, ['worktree', 'remove', '--force', workspace.path])
     await rm(workspace.repo, { recursive: true, force: true })
     fleet.workers.delete(workerId)
+  }
+
+  async bindWorkerRemote(fleetId: string, workerId: string, url: string, token: string): Promise<string> {
+    const workspace = this.requireFleet(fleetId).workers.get(workerId)
+    if (!workspace) throw new Error('Unknown Worker workspace')
+    await git(workspace.repo, ['remote', 'set-url', 'origin', url])
+    await git(workspace.repo, ['config', `http.${url}.extraHeader`, `Authorization: Bearer ${token}`])
+    return workspace.repo
   }
 
   async disposeFleet(fleetId: string): Promise<void> {
