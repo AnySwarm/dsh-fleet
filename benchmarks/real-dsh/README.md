@@ -76,7 +76,9 @@ bash "$bench/run-live.sh" pastel "$run/project" "$DSH_HOME" "$run/evidence" "$ru
 
 Fleet runs `solution/compile.sh` and checks it produced an executable regular file. The ProgramBench cleanroom moves the executable before testing. The
 official evaluation applies ProgramBench's branch, expected-test and ignored-test
-rules to obtain the score. It runs outside the one-hour model work window.
+rules to obtain the score. It evaluates up to four independent test branches at a
+time, each in a one-CPU container. The final score is computed after the model
+work window closes.
 
 ## Prepare and run FATE-X
 

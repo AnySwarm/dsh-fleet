@@ -13,6 +13,7 @@ const testsRevision = '5954a1957b5e0d770ec2c5523506abd212806315'
 const image = 'programbench/sharkdp_1776_pastel.b60e899'
 const digest = 'sha256:e75597f4307bf02746598d2b7eb8ae136b9978f0c2551e04b065b14e9e5f9c4e'
 const tag = 'task_cleanroom_v6'
+const branchWorkers = 4
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const run = JSON.parse(readFileSync(join(evidence, 'run.json'), 'utf8'))
 assert.match(run.candidate, /^[a-f0-9]{40}$/)
@@ -48,7 +49,7 @@ const log = openSync(join(evidence, 'programbench.log'), 'wx', 0o600)
 let judged
 try {
   judged = spawnSync(join(evaluator, '.venv/bin/programbench'), [
-    'eval', submissions, '--workers', '1', '--branch-workers', '1', '--docker-cpus', '1', '--image-tag', tag,
+    'eval', submissions, '--workers', '1', '--branch-workers', String(branchWorkers), '--docker-cpus', '1', '--image-tag', tag,
   ], { ...options, timeout: 30 * 60 * 1000, stdio: ['ignore', log, log] })
 } finally { closeSync(log) }
 assert.equal(judged.status, 0, judged.error?.message ?? 'Official evaluator failed. See programbench.log')
@@ -68,7 +69,7 @@ summary = InstanceEvalSummary.from_eval_result(sys.argv[1], result)
 print(json.dumps({'score': summary.score, 'resolved': summary.n_resolved, 'testsScored': summary.n_tests}))
 `
 const score = {
-  candidate: run.candidate, archive: receipt, evaluatorRevision, testsRevision, image: `${image}@${digest}`,
+  candidate: run.candidate, archive: receipt, evaluatorRevision, testsRevision, image: `${image}@${digest}`, branchWorkers,
   resultSha256: hash(raw), errorCode: result.error_code ?? null, executableSha256: result.executable_hash ?? null,
   branchErrors: Object.keys(result.test_branch_errors ?? {}).length,
   ...JSON.parse(exec(python, ['-c', officialScore, instance, resultPath], options)),
