@@ -115,6 +115,22 @@ test('accepts A, rejects independently passing B when only their assembled tree 
   assert.ok(!(await readdir(dirname(f.bareRepoPath))).some(path => path.startsWith('candidate-')))
 })
 
+test('records each verification tuple when two Worker branches resolve to the same integrated commit', async t => {
+  const f = await fixture(t, '')
+  const a = await f.worker('server')
+  const b = await f.worker('sdk')
+  await a.publish('server.txt', 'server\n')
+  const first = await a.submit()
+  assert.equal(first.ok, true)
+  await git(b.path, 'fetch', 'origin', 'integration')
+  await git(b.path, 'reset', '--hard', 'FETCH_HEAD')
+  await git(b.path, 'push', 'origin', b.branch)
+  const second = await b.submit()
+  assert.equal(second.candidateSha, first.candidateSha)
+  assert.deepEqual(f.database.prepare('SELECT workerId FROM _fleet_verified WHERE candidateSha = ? ORDER BY workerId')
+    .all(first.candidateSha).map(row => row.workerId), ['sdk', 'server'])
+})
+
 test('reassembles and reruns the check after a concurrent CAS advance', async t => {
   const f = await fixture(t, `
     import { existsSync, writeFileSync } from 'node:fs';

@@ -110,7 +110,7 @@ export class GitModule {
         branch TEXT NOT NULL,
         workerId TEXT NOT NULL,
         summary TEXT NOT NULL,
-        PRIMARY KEY (candidateSha, rulesVersion)
+        PRIMARY KEY (candidateSha, rulesVersion, branch, workerId)
       ) STRICT
     `)
   }
