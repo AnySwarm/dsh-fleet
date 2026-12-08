@@ -90,7 +90,9 @@ export async function openEvaluation(kind, project, evidence) {
     }
     persist(join(path, 'run.json'), { fleetId, candidate: candidateSha })
     const scorer = fileURLToPath(new URL('./score-pastel.mjs', import.meta.url))
-    await exec(process.execPath, [scorer, project, path, process.env.PROGRAMBENCH_EVALUATOR], { timeout: 32 * 60 * 1000 })
+    await exec(process.execPath, [scorer, project, path, process.env.PROGRAMBENCH_EVALUATOR, 'development'], {
+      timeout: 32 * 60 * 1000,
+    })
     const score = read(join(path, 'score.json'))
     const buildDiagnostic = score.errorCode === 'hash_executable_failed'
       ? 'ProgramBench moved ./executable before hashing it. Check that your build produces an executable regular file and never a symlink.'

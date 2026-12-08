@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const [project, evidence, evaluator] = process.argv.slice(2).map(path => resolve(path))
-assert.ok(project && evidence && evaluator, 'Usage: score-pastel.mjs <project> <evidence> <pinned-evaluator>')
+const [project, evidence, evaluator] = process.argv.slice(2, 5).map(path => resolve(path))
+const phase = process.argv[5] ?? 'development'
+assert.ok(project && evidence && evaluator, 'Usage: score-pastel.mjs <project> <evidence> <pinned-evaluator> [development|final]')
+assert.ok(phase === 'development' || phase === 'final', 'Unknown ProgramBench scoring phase')
 const instance = 'sharkdp__pastel.b60e899'
 const evaluatorRevision = '895f65916bc5ba34a915d36da321fde0301125ad'
 const testsRevision = '5954a1957b5e0d770ec2c5523506abd212806315'
@@ -14,6 +16,8 @@ const image = 'programbench/sharkdp_1776_pastel.b60e899'
 const digest = 'sha256:e75597f4307bf02746598d2b7eb8ae136b9978f0c2551e04b065b14e9e5f9c4e'
 const tag = 'task_cleanroom_v6'
 const branchWorkers = 4
+const dockerCpus = 4
+const timeoutMinutes = phase === 'development' ? 30 : 60
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const run = JSON.parse(readFileSync(join(evidence, 'run.json'), 'utf8'))
 assert.match(run.candidate, /^[a-f0-9]{40}$/)
@@ -26,9 +30,12 @@ const images = JSON.parse(exec('docker', ['image', 'inspect', `${image}:${tag}`,
 assert.ok(images.includes(`${image}@${digest}`), 'Wrong cleanroom digest')
 const env = Object.fromEntries(['PATH', 'HOME', 'HF_HOME', 'HF_HUB_CACHE', 'XDG_CACHE_HOME', 'DOCKER_HOST', 'DOCKER_CONTEXT']
   .filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]))
+const label = `com.anyswarm.dsh.programbench-job=${randomUUID()}`
 Object.assign(env, {
   HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1',
   PROGRAMBENCH_HF_REPO: 'programbench/ProgramBench-Tests', PROGRAMBENCH_HF_REVISION: testsRevision,
+  PROGRAMBENCH_DOCKER_EXECUTABLE: fileURLToPath(new URL('./programbench-docker.sh', import.meta.url)),
+  DSH_PROGRAMBENCH_LABEL: label,
 })
 const options = { cwd: evaluator, env }
 const python = join(evaluator, '.venv/bin/python')
@@ -46,12 +53,24 @@ execFileSync('tar', ['-xf', '-'], { cwd: source, input: archived, timeout: 10_00
 const packer = fileURLToPath(new URL('./upstream/pack-submission.py', import.meta.url))
 const receipt = JSON.parse(exec('python3', [packer, source, submissions]))
 const log = openSync(join(evidence, 'programbench.log'), 'wx', 0o600)
+const started = performance.now()
 let judged
 try {
   judged = spawnSync(join(evaluator, '.venv/bin/programbench'), [
-    'eval', submissions, '--workers', '1', '--branch-workers', String(branchWorkers), '--docker-cpus', '1', '--image-tag', tag,
-  ], { ...options, timeout: 30 * 60 * 1000, stdio: ['ignore', log, log] })
-} finally { closeSync(log) }
+    'eval', submissions, '--workers', '1', '--branch-workers', String(branchWorkers), '--docker-cpus', String(dockerCpus), '--image-tag', tag,
+  ], { ...options, timeout: timeoutMinutes * 60 * 1000, stdio: ['ignore', log, log] })
+} finally {
+  closeSync(log)
+  const docker = (...args) => exec('docker', args, { env })
+  const matching = (...args) => [...new Set(docker(...args, '--filter', `label=${label}`).split('\n').filter(Boolean))]
+  const containers = matching('ps', '-aq')
+  if (containers.length) docker('rm', '-f', ...containers)
+  const images = matching('image', 'ls', '-aq')
+  if (images.length) docker('image', 'rm', ...images)
+  const cleanup = { label, containers, images, branchWorkers, dockerCpus, timeoutMinutes, elapsedSeconds: (performance.now() - started) / 1000,
+    exitCode: judged?.status ?? null, errorCode: judged?.error?.code ?? null }
+  writeFileSync(join(evidence, 'programbench-cleanup.json'), JSON.stringify(cleanup, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
+}
 assert.equal(judged.status, 0, judged.error?.message ?? 'Official evaluator failed. See programbench.log')
 const resultPath = join(submissions, instance, `${instance}.eval.json`)
 const raw = readFileSync(resultPath)
@@ -69,7 +88,7 @@ summary = InstanceEvalSummary.from_eval_result(sys.argv[1], result)
 print(json.dumps({'score': summary.score, 'resolved': summary.n_resolved, 'testsScored': summary.n_tests}))
 `
 const score = {
-  candidate: run.candidate, archive: receipt, evaluatorRevision, testsRevision, image: `${image}@${digest}`, branchWorkers,
+  candidate: run.candidate, archive: receipt, evaluatorRevision, testsRevision, image: `${image}@${digest}`, branchWorkers, dockerCpus,
   resultSha256: hash(raw), errorCode: result.error_code ?? null, executableSha256: result.executable_hash ?? null,
   branchErrors: Object.keys(result.test_branch_errors ?? {}).length,
   ...JSON.parse(exec(python, ['-c', officialScore, instance, resultPath], options)),

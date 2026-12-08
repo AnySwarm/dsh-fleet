@@ -13,7 +13,7 @@ if (!run.candidate) {
   const script = name => join(import.meta.dirname, name)
   let command
   if (run.workload === 'pastel') {
-    command = [script('score-pastel.mjs'), project, evidence, process.env.PROGRAMBENCH_EVALUATOR]
+    command = [script('score-pastel.mjs'), project, evidence, process.env.PROGRAMBENCH_EVALUATOR, 'final']
   } else if (run.workload === 'fatex') {
     const path = join(evidence, 'proof.lean')
     const repo = join(project, '.git/dsh-fleet', run.fleetId, 'team.git')

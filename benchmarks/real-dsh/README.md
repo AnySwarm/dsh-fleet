@@ -77,8 +77,10 @@ bash "$bench/run-live.sh" pastel "$run/project" "$DSH_HOME" "$run/evidence" "$ru
 Fleet runs `solution/compile.sh` and checks it produced an executable regular file. The ProgramBench cleanroom moves the executable before testing. The
 official evaluation applies ProgramBench's branch, expected-test and ignored-test
 rules to obtain the score. It evaluates up to four independent test branches at a
-time, each in a one-CPU container. The final score is computed after the model
-work window closes.
+time, each in a four-CPU container. The final score is computed after the model
+work window closes. Development checks have a 30-minute scoring timeout and
+the independent final has 60 minutes. Every scoring process labels and cleans
+up its Docker resources and writes a cleanup receipt.
 
 ## Prepare and run FATE-X
 
