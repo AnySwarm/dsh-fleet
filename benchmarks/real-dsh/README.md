@@ -7,7 +7,8 @@ Lead chooses when to create each Worker and what to delegate. The benchmark
 profile limits Lead tools to Fleet coordination and approval. Workers use
 isolated Git worktrees and send reports and commit IDs through the Hub. The
 Lead can review Hub messages and verified diffs. The operator can read the
-full session journals after the run.
+full session journals after the run. See [live results](results.md) for the
+official scores and audit receipts.
 
 | Case | Task | Final evaluator |
 | --- | --- | --- |
