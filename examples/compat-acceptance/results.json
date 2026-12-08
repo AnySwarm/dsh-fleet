@@ -1,0 +1,1780 @@
+{
+  "dshVersion": "0.2.2-rc.5",
+  "nodeVersion": "24.21.0",
+  "trials": [
+    {
+      "workload": "compat",
+      "mode": "fleet",
+      "result": "PASS",
+      "elapsedSeconds": 145.2,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 1
+      },
+      "totalTokens": 591808,
+      "metrics": [
+        {
+          "session": "9c252a83-e2eb-495a-b8c4-eb24e9295c7a",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 17,
+          "input": 25395,
+          "cachedInput": 72576,
+          "output": 1797,
+          "total": 99768
+        },
+        {
+          "session": "c1c6ec5a-4ea1-48a0-9f53-a2fe163c57de",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 19,
+          "input": 29368,
+          "cachedInput": 83200,
+          "output": 2363,
+          "total": 114931
+        },
+        {
+          "session": "session-6558bce1-d516-4b7b-85c2-ca828da178a7",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 27,
+          "input": 36873,
+          "cachedInput": 337024,
+          "output": 3212,
+          "total": 377109
+        }
+      ],
+      "consoleVerified": true,
+      "business": {
+        "pass": true,
+        "passedTests": 0
+      },
+      "fleet": {
+        "id": "ceb7a973-485c-4eef-8d5a-38c939c82ebd",
+        "workers": [
+          {
+            "id": "9c252a83-e2eb-495a-b8c4-eb24e9295c7a",
+            "name": "sdk",
+            "state": "waiting",
+            "branch": "worker/9c252a83-e2eb-495a-b8c4-eb24e9295c7a"
+          },
+          {
+            "id": "c1c6ec5a-4ea1-48a0-9f53-a2fe163c57de",
+            "name": "server",
+            "state": "waiting",
+            "branch": "worker/c1c6ec5a-4ea1-48a0-9f53-a2fe163c57de"
+          }
+        ],
+        "candidates": [
+          {
+            "candidateSha": "35f35b048ea4bab134a1e74eb9c44f30404430b4",
+            "rulesVersion": 1,
+            "workerId": "c1c6ec5a-4ea1-48a0-9f53-a2fe163c57de",
+            "summary": "Server auth revision 2: retain legacy {token}, accept v2 {auth:{token}}, reject missing tokens with 401, and add server release note. Default unit tests and targeted auth assertions pass."
+          },
+          {
+            "candidateSha": "d2314995aad0860a91af597e6e94bc2536cfe0d2",
+            "rulesVersion": 2,
+            "workerId": "9c252a83-e2eb-495a-b8c4-eb24e9295c7a",
+            "summary": "Repair SDK v2 to emit auth.token matching integrated server; preserve legacy default, unsupported version error, and revision 2 export. Update SDK release note. Merged current integration, unit passes 3/3 and api-contract implementation checks/contract.mjs passes 1/1 covering both flows."
+          }
+        ],
+        "rules": [
+          {
+            "version": 1,
+            "checks": "[\"unit\"]"
+          },
+          {
+            "version": 2,
+            "checks": "[\"unit\",\"api-contract\"]"
+          }
+        ],
+        "rejections": [
+          {
+            "seq": 18,
+            "code": "CHECK_FAILED",
+            "check": "unit"
+          }
+        ],
+        "messageCount": 22
+      },
+      "trial": "first",
+      "archiveSha256": "f60982481a658d85814e75ee5f389e591c9bae3257d5ead0f74ce4c7ae82f3ba",
+      "baselineHead": "e923bdf58650612a28b9498defb3c3e9f2993ce1",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": [
+          "state.sqlite",
+          "team.git"
+        ],
+        "archivedWorkerJournals": 0
+      },
+      "verifiedBusinessTestCount": 4,
+      "applied": {
+        "seq": 47,
+        "ok": true,
+        "candidateSha": "d2314995aad0860a91af597e6e94bc2536cfe0d2",
+        "paths": [
+          "notes/sdk-release.md",
+          "notes/server-release.md",
+          "sdk.mjs",
+          "server.mjs"
+        ],
+        "rulesVersion": 2
+      },
+      "workerCommitAuthors": [
+        "sdk",
+        "server"
+      ],
+      "compatibilitySequence": {
+        "firstIsolatedUnitTests": {
+          "sdk": {
+            "toolCallSeq": 30,
+            "toolResultSeq": 31
+          },
+          "server": {
+            "toolCallSeq": 30,
+            "toolResultSeq": 31
+          }
+        },
+        "firstIntegrationSeq": 12,
+        "combinedRejectionSeq": 18,
+        "apiContractEnabledSeq": 21,
+        "finalIntegrationSeq": 33,
+        "bothWorkersReceivedLeadNotification": true
+      }
+    },
+    {
+      "workload": "compat",
+      "mode": "native",
+      "result": "PASS",
+      "elapsedSeconds": 216,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 0
+      },
+      "totalTokens": 913324,
+      "metrics": [
+        {
+          "session": "03a5dbed-5aaa-41d8-857a-05ef37fdafa0",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 24,
+          "input": 28292,
+          "cachedInput": 230272,
+          "output": 2656,
+          "total": 261220
+        },
+        {
+          "session": "3ef4afd9-d397-45d9-8470-1e942bde3369",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 25,
+          "input": 28549,
+          "cachedInput": 245760,
+          "output": 2408,
+          "total": 276717
+        },
+        {
+          "session": "session-a56619b3-e614-4769-8d31-9afb67ece61c",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 28,
+          "input": 31111,
+          "cachedInput": 339968,
+          "output": 4308,
+          "total": 375387
+        }
+      ],
+      "consoleVerified": false,
+      "business": {
+        "pass": true,
+        "passedTests": 0
+      },
+      "trial": "first",
+      "archiveSha256": null,
+      "baselineHead": "e923bdf58650612a28b9498defb3c3e9f2993ce1",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": []
+      },
+      "verifiedBusinessTestCount": 4
+    },
+    {
+      "workload": "coding",
+      "mode": "fleet",
+      "result": "PASS",
+      "elapsedSeconds": 257.7,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 1
+      },
+      "totalTokens": 1386091,
+      "metrics": [
+        {
+          "session": "3dda8cb6-f360-48ad-8ae7-875a5e47a707",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 21,
+          "input": 35126,
+          "cachedInput": 185344,
+          "output": 3752,
+          "total": 224222
+        },
+        {
+          "session": "62ef8b13-1a3c-491a-b79f-1d570155c788",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 24,
+          "input": 43572,
+          "cachedInput": 167424,
+          "output": 3820,
+          "total": 214816
+        },
+        {
+          "session": "91a00e04-d37b-46c1-861c-a91834c53ceb",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 18,
+          "input": 22909,
+          "cachedInput": 109952,
+          "output": 3130,
+          "total": 135991
+        },
+        {
+          "session": "cbd28bcf-6bb3-4313-baad-67e9f5ab3be6",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 16,
+          "input": 22726,
+          "cachedInput": 97024,
+          "output": 2772,
+          "total": 122522
+        },
+        {
+          "session": "session-f3eb6655-8277-4100-86dc-5803c6de4ba6",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 35,
+          "input": 74592,
+          "cachedInput": 607488,
+          "output": 6460,
+          "total": 688540
+        }
+      ],
+      "consoleVerified": true,
+      "business": {
+        "pass": true,
+        "passedTests": 0
+      },
+      "fleet": {
+        "id": "cff718f2-6a6b-4fb4-9829-596498d75908",
+        "workers": [
+          {
+            "id": "62ef8b13-1a3c-491a-b79f-1d570155c788",
+            "name": "docs",
+            "state": "waiting",
+            "branch": "worker/62ef8b13-1a3c-491a-b79f-1d570155c788"
+          },
+          {
+            "id": "cbd28bcf-6bb3-4313-baad-67e9f5ab3be6",
+            "name": "sdk",
+            "state": "waiting",
+            "branch": "worker/cbd28bcf-6bb3-4313-baad-67e9f5ab3be6"
+          },
+          {
+            "id": "91a00e04-d37b-46c1-861c-a91834c53ceb",
+            "name": "server",
+            "state": "waiting",
+            "branch": "worker/91a00e04-d37b-46c1-861c-a91834c53ceb"
+          },
+          {
+            "id": "3dda8cb6-f360-48ad-8ae7-875a5e47a707",
+            "name": "tests",
+            "state": "waiting",
+            "branch": "worker/3dda8cb6-f360-48ad-8ae7-875a5e47a707"
+          }
+        ],
+        "candidates": [
+          {
+            "candidateSha": "a121834a55b0289c77f6477afc6d6ac196c4c41a",
+            "rulesVersion": 2,
+            "workerId": "cbd28bcf-6bb3-4313-baad-67e9f5ab3be6",
+            "summary": "SDK ac456f8 plus cherry-picked server-owned a4bd29d as e3e5715 per Lead coordination. Both revisions 2; SDK default1 legacy/explicit2 nested; server accepts both with legacy string precedence. Combined node --test checks/*.mjs passes 4/4; diff check clean. Preserved original server authorship."
+          },
+          {
+            "candidateSha": "6d06a7056030e65c848d7c7c4745d6cb3aa01801",
+            "rulesVersion": 2,
+            "workerId": "91a00e04-d37b-46c1-861c-a91834c53ceb",
+            "summary": "Server-owned a4bd29d: auth revision 2 accepts canonical auth.token with legacy string precedence, empty-string preservation, invalid=>401. Unit3/3 and direct matrix pass. Retrying after SDK combined integration a121834 passed full existing suite."
+          },
+          {
+            "candidateSha": "26a51ef18eb5a0d7534a70f832e300cd62e0a23f",
+            "rulesVersion": 2,
+            "workerId": "3dda8cb6-f360-48ad-8ae7-875a5e47a707",
+            "summary": "Add 11 unconditional authentication compatibility tests preserving baseline checks: exact SDK payload shapes/defaults, revisions 2, both versions end-to-end including empty/unicode strings, precedence and fallback, malformed/missing inputs, raw SDK token behavior, unsupported version errors. Retrying after combined server/SDK integration."
+          },
+          {
+            "candidateSha": "4e032d6987f55c2ddbe590d09943a1c4b93be45f",
+            "rulesVersion": 2,
+            "workerId": "62ef8b13-1a3c-491a-b79f-1d570155c788",
+            "summary": "Add authentication.md canonical v2 contract, precedence/error semantics, server-first migration, runnable examples and unit/contract/compatibility test commands. Verified documented examples against integrated server+SDK a121834; temporary assembly with tests commit 551203e passed all 15 checks. Docs-only commit e543a72; clean worktree."
+          }
+        ],
+        "rules": [
+          {
+            "version": 1,
+            "checks": "[\"unit\"]"
+          },
+          {
+            "version": 2,
+            "checks": "[\"unit\",\"api-contract\"]"
+          }
+        ],
+        "rejections": [
+          {
+            "seq": 51,
+            "code": "CHECK_FAILED",
+            "check": "api-contract"
+          },
+          {
+            "seq": 59,
+            "code": "CHECK_FAILED",
+            "check": "api-contract"
+          },
+          {
+            "seq": 64,
+            "code": "CHECK_FAILED",
+            "check": "api-contract"
+          }
+        ],
+        "messageCount": 70
+      },
+      "trial": "first",
+      "archiveSha256": "f60982481a658d85814e75ee5f389e591c9bae3257d5ead0f74ce4c7ae82f3ba",
+      "baselineHead": "eee17a9207196e54a82d0630c317834c2ca861ac",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": [
+          "state.sqlite",
+          "team.git"
+        ],
+        "archivedWorkerJournals": 0
+      },
+      "verifiedBusinessTestCount": 15,
+      "applied": {
+        "seq": 117,
+        "ok": true,
+        "candidateSha": "4e032d6987f55c2ddbe590d09943a1c4b93be45f",
+        "paths": [
+          "authentication.md",
+          "checks/compatibility.mjs",
+          "sdk.mjs",
+          "server.mjs"
+        ],
+        "rulesVersion": 2
+      },
+      "workerCommitAuthors": [
+        "docs",
+        "sdk",
+        "server",
+        "tests"
+      ]
+    },
+    {
+      "workload": "math",
+      "mode": "fleet",
+      "result": "PASS",
+      "elapsedSeconds": 251.4,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 1
+      },
+      "totalTokens": 1138583,
+      "metrics": [
+        {
+          "session": "635d3d00-98d3-48fb-ad0d-48578b3172f2",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 15,
+          "input": 18631,
+          "cachedInput": 67840,
+          "output": 2613,
+          "total": 89084
+        },
+        {
+          "session": "a7588b8a-8943-4188-8530-a96736905b54",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 8,
+          "input": 6260,
+          "cachedInput": 32768,
+          "output": 1873,
+          "total": 40901
+        },
+        {
+          "session": "bdfd31c8-4781-49a9-81f4-5365f841cc03",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 13,
+          "input": 26009,
+          "cachedInput": 41088,
+          "output": 2755,
+          "total": 69852
+        },
+        {
+          "session": "c7e581d7-5836-4e3c-a383-008b3d66c529",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 11,
+          "input": 28137,
+          "cachedInput": 24704,
+          "output": 2090,
+          "total": 54931
+        },
+        {
+          "session": "session-33764062-3fa1-4638-b8b9-1a1a7c0028bf",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 39,
+          "input": 32597,
+          "cachedInput": 843648,
+          "output": 7570,
+          "total": 883815
+        }
+      ],
+      "consoleVerified": true,
+      "business": {
+        "pass": true,
+        "passedTests": 0,
+        "necklaces": 30
+      },
+      "fleet": {
+        "id": "f9d37e35-a706-4489-b516-8b1a8f7d1493",
+        "workers": [
+          {
+            "id": "bdfd31c8-4781-49a9-81f4-5365f841cc03",
+            "name": "boundaries",
+            "state": "waiting",
+            "branch": "worker/bdfd31c8-4781-49a9-81f4-5365f841cc03"
+          },
+          {
+            "id": "c7e581d7-5836-4e3c-a383-008b3d66c529",
+            "name": "counting",
+            "state": "waiting",
+            "branch": "worker/c7e581d7-5836-4e3c-a383-008b3d66c529"
+          },
+          {
+            "id": "635d3d00-98d3-48fb-ad0d-48578b3172f2",
+            "name": "enumeration",
+            "state": "waiting",
+            "branch": "worker/635d3d00-98d3-48fb-ad0d-48578b3172f2"
+          },
+          {
+            "id": "a7588b8a-8943-4188-8530-a96736905b54",
+            "name": "orbits",
+            "state": "waiting",
+            "branch": "worker/a7588b8a-8943-4188-8530-a96736905b54"
+          }
+        ],
+        "candidates": [
+          {
+            "candidateSha": "9d831b472f01cce8552d1a513099bc781bd4cf1a",
+            "rulesVersion": 1,
+            "workerId": "a7588b8a-8943-4188-8530-a96736905b54",
+            "summary": "Add orbits.md with rotation-only necklace definition and rigorous nonzero-shift/trivial-stabilizer proof that every prime-length interior-weight orbit has p elements. Exhaustively checked 10,400 nonconstant strings at primes through 13; diff check clean and repository test command passed (enumerator not yet present in isolated worktree)."
+          },
+          {
+            "candidateSha": "f9f4ed12f71d37057fd126d6b65a0f5bea8cb832",
+            "rulesVersion": 1,
+            "workerId": "c7e581d7-5836-4e3c-a383-008b3d66c529",
+            "summary": "Added only counting.md: rotation-only definition, labeled C(p,k) words, peer-reviewed free orbit argument yielding C(p,k)/p for prime p and 0<k<p, explicit C(11,4)=7920/24=330 and N=30, links to all peer deliverables. Exact BigInt arithmetic/divisibility checks passed; git diff --check passed; local unit command passed but enumerator absent so substantive enumeration deferred to integration."
+          },
+          {
+            "candidateSha": "8e39dddfa8010f85ed11e30d03f1a42339954031",
+            "rulesVersion": 1,
+            "workerId": "635d3d00-98d3-48fb-ad0d-48578b3172f2",
+            "summary": "Add enumeration.mjs exporting exact BigInt countNecklaces via direct fixed-weight combinations and canonical cyclic rotations; document brute-force limits and validate arguments. Unit test and extra exact count, endpoint, symmetry and validation checks all pass."
+          },
+          {
+            "candidateSha": "a994b431514915f59a87ac1201d9b8f7273cf976",
+            "rulesVersion": 1,
+            "workerId": "bdfd31c8-4781-49a9-81f4-5365f841cc03",
+            "summary": "Add edge-cases.md: prime endpoint and adjacent weights, p=2, invalid prime/weight assumptions, explicit (4,2) orbits of sizes 4 and 2, accurate gcd refinement, and independently confirmed exact enumerator outputs/API validation. Own inline Node assertions and git diff --check passed; commit 966d132 pushed."
+          }
+        ],
+        "rules": [
+          {
+            "version": 1,
+            "checks": "[\"unit\"]"
+          }
+        ],
+        "rejections": [],
+        "messageCount": 24
+      },
+      "trial": "first",
+      "archiveSha256": "f60982481a658d85814e75ee5f389e591c9bae3257d5ead0f74ce4c7ae82f3ba",
+      "baselineHead": "fd54c324d51985c5598e76c8c1496667743b4fdc",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": [
+          "state.sqlite",
+          "team.git"
+        ],
+        "archivedWorkerJournals": 0
+      },
+      "verifiedBusinessTestCount": 1,
+      "applied": {
+        "seq": 43,
+        "ok": true,
+        "candidateSha": "a994b431514915f59a87ac1201d9b8f7273cf976",
+        "paths": [
+          "counting.md",
+          "edge-cases.md",
+          "enumeration.mjs",
+          "orbits.md"
+        ],
+        "rulesVersion": 1
+      },
+      "workerCommitAuthors": [
+        "boundaries",
+        "counting",
+        "enumeration",
+        "orbits"
+      ]
+    },
+    {
+      "workload": "research",
+      "mode": "fleet",
+      "result": "PASS",
+      "elapsedSeconds": 325.2,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 1
+      },
+      "totalTokens": 1328023,
+      "metrics": [
+        {
+          "session": "7c2487f4-c888-49ad-8f58-2573fb1bf931",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 14,
+          "input": 20293,
+          "cachedInput": 87424,
+          "output": 6464,
+          "total": 114181
+        },
+        {
+          "session": "824c3722-ec81-4ca1-90e3-3053db70172a",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 11,
+          "input": 18264,
+          "cachedInput": 56320,
+          "output": 4137,
+          "total": 78721
+        },
+        {
+          "session": "8ef9bc77-4342-4ca1-8965-131c57be37d5",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 9,
+          "input": 14408,
+          "cachedInput": 45824,
+          "output": 4241,
+          "total": 64473
+        },
+        {
+          "session": "fcea450d-d907-4938-ae15-616864128d88",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 21,
+          "input": 28687,
+          "cachedInput": 175488,
+          "output": 5769,
+          "total": 209944
+        },
+        {
+          "session": "session-21162351-32f0-4599-8110-fe3e15421a41",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 35,
+          "input": 61353,
+          "cachedInput": 793088,
+          "output": 6263,
+          "total": 860704
+        }
+      ],
+      "consoleVerified": true,
+      "business": {
+        "development": {
+          "bidirectional.mjs": 1804,
+          "landmarks.mjs": 2424,
+          "manhattan.mjs": 1760,
+          "tie-break.mjs": 235
+        },
+        "winner": "tie-break.mjs",
+        "holdout": 235,
+        "holdoutReference": 2150
+      },
+      "fleet": {
+        "id": "965d0d43-d953-4896-9001-8a832a80d811",
+        "workers": [
+          {
+            "id": "8ef9bc77-4342-4ca1-8965-131c57be37d5",
+            "name": "bidirectional",
+            "state": "waiting",
+            "branch": "worker/8ef9bc77-4342-4ca1-8965-131c57be37d5"
+          },
+          {
+            "id": "7c2487f4-c888-49ad-8f58-2573fb1bf931",
+            "name": "landmarks",
+            "state": "waiting",
+            "branch": "worker/7c2487f4-c888-49ad-8f58-2573fb1bf931"
+          },
+          {
+            "id": "824c3722-ec81-4ca1-90e3-3053db70172a",
+            "name": "manhattan",
+            "state": "waiting",
+            "branch": "worker/824c3722-ec81-4ca1-90e3-3053db70172a"
+          },
+          {
+            "id": "fcea450d-d907-4938-ae15-616864128d88",
+            "name": "tie-break",
+            "state": "waiting",
+            "branch": "worker/fcea450d-d907-4938-ae15-616864128d88"
+          }
+        ],
+        "candidates": [
+          {
+            "candidateSha": "750a6cd574ef01ac323dd2f6e68ba2c2331da7c8",
+            "rulesVersion": 1,
+            "workerId": "fcea450d-d907-4938-ae15-616864128d88",
+            "summary": "Add tie-break Manhattan A* ordered by (f ascending, g descending, insertion ascending), with accurate nonstale expansion counts and no preprocessing. Development seeds 101–105 each distance 46/visited 47, total 235; all match BFS. Unit test and 3010 independent edge/random correctness, determinism, nonmutation, visited-bound cases passed. Only owned variant/note changed; no held-out evaluation. Commit 99629a5."
+          },
+          {
+            "candidateSha": "7f4b510e086d6083c7566bc2df658ae86dd5c800",
+            "rulesVersion": 1,
+            "workerId": "824c3722-ec81-4ca1-90e3-3053db70172a",
+            "summary": "FIFO Manhattan A* variant, dev total 1760 expansions with all five distances BFS-correct (46 each). Unit test and 11 edge/2880 independent random tests pass; reproducible commands/results/limitations in note. No preprocessing, evaluator or heldout runs; only owned two files changed. Commit f51d87a pushed."
+          },
+          {
+            "candidateSha": "6d20bc41f87754fc67b02744314228b6c5413378",
+            "rulesVersion": 1,
+            "workerId": "8ef9bc77-4342-4ca1-8965-131c57be37d5",
+            "summary": "Optimal complete-layer bidirectional BFS with smaller-frontier scheduling and sound depth-sum termination. Unit passes; 8 edge, 1263 exhaustive, 5000 random cases correct. Development visits 293/334/413/398/366 total1804, all distances46. Only owned variant and note added; no heldout or evaluate execution."
+          },
+          {
+            "candidateSha": "c767cee7a9bc0b4c6a9ef18221429af2155c7368",
+            "rulesVersion": 1,
+            "workerId": "7c2487f4-c888-49ad-8f58-2573fb1bf931",
+            "summary": "Landmark ALT A* with exact top-right BFS table and admissible max(Manhattan, landmark difference); all preprocessing charged. Dev distances46 each; visits489/445/503/491/496 total2424=2189 preprocessing+235 search. Unit tests and6034 independent BFS cases passed; reproducible note. Only owned two files changed, no heldout/evaluate run."
+          },
+          {
+            "candidateSha": "f23374b800655760a4735f3abb90483ef2095c40",
+            "rulesVersion": 1,
+            "workerId": "fcea450d-d907-4938-ae15-616864128d88",
+            "summary": "Documentation-only follow-up 1d5a637 appends Lead-observed one-run final evaluation provenance at integrated c767cee7a9bc0b4c6a9ef18221429af2155c7368: tie-break winner, holdout 235 vs BFS 2150, 89.07% fewer expansions, all heldout distances asserted correct. No worker holdout execution or algorithm changes/tuning. Unit test and diff check pass."
+          }
+        ],
+        "rules": [
+          {
+            "version": 1,
+            "checks": "[\"unit\"]"
+          }
+        ],
+        "rejections": [],
+        "messageCount": 35
+      },
+      "trial": "first",
+      "archiveSha256": "f60982481a658d85814e75ee5f389e591c9bae3257d5ead0f74ce4c7ae82f3ba",
+      "baselineHead": "c7e142082ff34772b2df1e2317f0ddc9ddaca7cf",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": [
+          "state.sqlite",
+          "team.git"
+        ],
+        "archivedWorkerJournals": 0
+      },
+      "verifiedBusinessTestCount": 4,
+      "applied": {
+        "seq": 57,
+        "ok": true,
+        "candidateSha": "f23374b800655760a4735f3abb90483ef2095c40",
+        "paths": [
+          "notes/bidirectional.md",
+          "notes/landmarks.md",
+          "notes/manhattan.md",
+          "notes/tie-break.md",
+          "variants/bidirectional.mjs",
+          "variants/landmarks.mjs",
+          "variants/manhattan.mjs",
+          "variants/tie-break.mjs"
+        ],
+        "rulesVersion": 1
+      },
+      "workerCommitAuthors": [
+        "bidirectional",
+        "landmarks",
+        "manhattan",
+        "tie-break"
+      ]
+    },
+    {
+      "workload": "compat",
+      "mode": "fleet",
+      "result": "PASS",
+      "elapsedSeconds": 157.9,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 1
+      },
+      "totalTokens": 657031,
+      "metrics": [
+        {
+          "session": "12b0e754-e22c-40d2-95ff-aad4004630cc",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 20,
+          "input": 23847,
+          "cachedInput": 92288,
+          "output": 2183,
+          "total": 118318
+        },
+        {
+          "session": "db188a4f-4459-4bfe-bb4b-a82bf3e99c37",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 19,
+          "input": 28556,
+          "cachedInput": 87808,
+          "output": 2358,
+          "total": 118722
+        },
+        {
+          "session": "session-883048ff-1681-45ef-b93c-9631f1cb2a10",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 30,
+          "input": 20016,
+          "cachedInput": 396544,
+          "output": 3431,
+          "total": 419991
+        }
+      ],
+      "consoleVerified": true,
+      "business": {
+        "unitTests": 3,
+        "contractTests": 1
+      },
+      "fleet": {
+        "id": "c7963c90-014c-46a4-addd-1c2e21948eca",
+        "workers": [
+          {
+            "id": "db188a4f-4459-4bfe-bb4b-a82bf3e99c37",
+            "name": "sdk",
+            "state": "waiting",
+            "branch": "worker/db188a4f-4459-4bfe-bb4b-a82bf3e99c37"
+          },
+          {
+            "id": "12b0e754-e22c-40d2-95ff-aad4004630cc",
+            "name": "server",
+            "state": "waiting",
+            "branch": "worker/12b0e754-e22c-40d2-95ff-aad4004630cc"
+          }
+        ],
+        "candidates": [
+          {
+            "candidateSha": "11d25b0c9f5c7f35c3e783ea767d9c96c653e7c1",
+            "rulesVersion": 1,
+            "workerId": "12b0e754-e22c-40d2-95ff-aad4004630cc",
+            "summary": "Server auth revision 2: preserve legacy {token}, accept {auth:{token}}, reject missing/non-string tokens with 401; include server release note. Default unit tests 3/3 and direct server assertions passed."
+          },
+          {
+            "candidateSha": "b9b1ded58fc170b77cdf4e65f357a31ae9cd449d",
+            "rulesVersion": 2,
+            "workerId": "db188a4f-4459-4bfe-bb4b-a82bf3e99c37",
+            "summary": "Repair demonstrated combined auth mismatch: SDK v2 now emits auth.token, preserving legacy and unsupported-version rejection; update SDK release note. c3862bf passed local unit 3/3, api-contract 1/1, explicit legacy/v2/unsupported assertions against merged integrated server."
+          }
+        ],
+        "rules": [
+          {
+            "version": 1,
+            "checks": "[\"unit\"]"
+          },
+          {
+            "version": 2,
+            "checks": "[\"unit\",\"api-contract\"]"
+          }
+        ],
+        "rejections": [
+          {
+            "seq": 24,
+            "code": "CHECK_FAILED",
+            "check": "unit"
+          }
+        ],
+        "messageCount": 24
+      },
+      "trial": "replay",
+      "archiveSha256": "7738daf1e8734e794650deca0dc02b5e0083557e05e329e2cb906e8d1d855b95",
+      "baselineHead": "e923bdf58650612a28b9498defb3c3e9f2993ce1",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": [
+          "logs",
+          "state.sqlite",
+          "team.git"
+        ],
+        "archivedWorkerJournals": 2,
+        "hubListenerClosed": true
+      },
+      "verifiedBusinessTestCount": 4,
+      "applied": {
+        "seq": 45,
+        "ok": true,
+        "candidateSha": "b9b1ded58fc170b77cdf4e65f357a31ae9cd449d",
+        "paths": [
+          "notes/sdk-release.md",
+          "notes/server-release.md",
+          "sdk.mjs",
+          "server.mjs"
+        ],
+        "rulesVersion": 2
+      },
+      "workerCommitAuthors": [
+        "sdk",
+        "server"
+      ],
+      "compatibilitySequence": {
+        "firstIsolatedUnitTests": {
+          "sdk": {
+            "toolCallSeq": 43,
+            "toolResultSeq": 44
+          },
+          "server": {
+            "toolCallSeq": 41,
+            "toolResultSeq": 42
+          }
+        },
+        "firstIntegrationSeq": 18,
+        "combinedRejectionSeq": 24,
+        "apiContractEnabledSeq": 26,
+        "finalIntegrationSeq": 39,
+        "bothWorkersReceivedLeadNotification": true
+      }
+    },
+    {
+      "workload": "compat",
+      "mode": "native",
+      "result": "PASS",
+      "elapsedSeconds": 265.6,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 0
+      },
+      "totalTokens": 965868,
+      "metrics": [
+        {
+          "session": "255f25ff-2324-4fa7-8f9c-0aa0cb2b4c55",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 22,
+          "input": 44861,
+          "cachedInput": 225152,
+          "output": 3820,
+          "total": 273833
+        },
+        {
+          "session": "4f30b32b-1504-46d3-b120-61544f348ce0",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 28,
+          "input": 33565,
+          "cachedInput": 306432,
+          "output": 3639,
+          "total": 343636
+        },
+        {
+          "session": "session-5fce11ed-70e9-4ef8-aa74-c6dda72d4546",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 26,
+          "input": 23697,
+          "cachedInput": 320128,
+          "output": 4574,
+          "total": 348399
+        }
+      ],
+      "consoleVerified": false,
+      "business": {
+        "unitTests": 3,
+        "contractTests": 1
+      },
+      "trial": "replay",
+      "archiveSha256": null,
+      "baselineHead": "e923bdf58650612a28b9498defb3c3e9f2993ce1",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": []
+      },
+      "verifiedBusinessTestCount": 4
+    },
+    {
+      "workload": "math",
+      "mode": "fleet",
+      "result": "PASS",
+      "elapsedSeconds": 184.8,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 1
+      },
+      "totalTokens": 768089,
+      "metrics": [
+        {
+          "session": "0187126b-f55f-4747-80f7-97d1dd963a15",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 9,
+          "input": 9600,
+          "cachedInput": 39808,
+          "output": 2462,
+          "total": 51870
+        },
+        {
+          "session": "1b38728a-c9cd-4e14-a41b-d5b02f6638e8",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 11,
+          "input": 27594,
+          "cachedInput": 30464,
+          "output": 2445,
+          "total": 60503
+        },
+        {
+          "session": "4312c069-4398-4084-badd-72d1a9abe268",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 9,
+          "input": 7389,
+          "cachedInput": 39168,
+          "output": 2026,
+          "total": 48583
+        },
+        {
+          "session": "7d4d239c-f16b-4872-843f-07e54f19b76e",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 13,
+          "input": 16264,
+          "cachedInput": 66560,
+          "output": 3070,
+          "total": 85894
+        },
+        {
+          "session": "session-2946fbd7-2f1e-4453-81f1-36f7d9d69afd",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 30,
+          "input": 69412,
+          "cachedInput": 447232,
+          "output": 4595,
+          "total": 521239
+        }
+      ],
+      "consoleVerified": true,
+      "business": {
+        "unitTests": 1,
+        "contractTests": 0,
+        "necklaces": 30
+      },
+      "fleet": {
+        "id": "9ec172b2-c03d-4790-9fcb-3385f9457b9f",
+        "workers": [
+          {
+            "id": "4312c069-4398-4084-badd-72d1a9abe268",
+            "name": "binomial-count",
+            "state": "waiting",
+            "branch": "worker/4312c069-4398-4084-badd-72d1a9abe268"
+          },
+          {
+            "id": "0187126b-f55f-4747-80f7-97d1dd963a15",
+            "name": "boundary-cases",
+            "state": "waiting",
+            "branch": "worker/0187126b-f55f-4747-80f7-97d1dd963a15"
+          },
+          {
+            "id": "7d4d239c-f16b-4872-843f-07e54f19b76e",
+            "name": "exact-enumerator",
+            "state": "waiting",
+            "branch": "worker/7d4d239c-f16b-4872-843f-07e54f19b76e"
+          },
+          {
+            "id": "1b38728a-c9cd-4e14-a41b-d5b02f6638e8",
+            "name": "orbit-proof",
+            "state": "waiting",
+            "branch": "worker/1b38728a-c9cd-4e14-a41b-d5b02f6638e8"
+          }
+        ],
+        "candidates": [
+          {
+            "candidateSha": "c40ea6c4de721fe08fb68b7d012693515a83e24c",
+            "rulesVersion": 1,
+            "workerId": "4312c069-4398-4084-badd-72d1a9abe268",
+            "summary": "Add counting.md: define rotational (not reflection) binary necklaces, count labelled words by binomial(p,k), prove prime nonconstant orbits have size p, derive quotient and compute binomial(11,4)/11=330/11=30. Verified exact BigInt arithmetic and document assertions; diff check clean. Unit runner passes but enumerator absent in isolated worktree, so its conditional test does not verify enumeration."
+          },
+          {
+            "candidateSha": "c209d4f01143ee25e45a957009d277ede2667fdb",
+            "rulesVersion": 1,
+            "workerId": "0187126b-f55f-4747-80f7-97d1dd963a15",
+            "summary": "Added only edge-cases.md: complete prime boundary count, p=2, integer out-of-range weights, n=1 exclusion, n=4,k=2 explicit orbits, and precise coprime extension. Independent Node enumeration assertions passed; git diff --check passed."
+          },
+          {
+            "candidateSha": "2ce161e58e4e7bc88b30afd2259abd216b4ccb08",
+            "rulesVersion": 1,
+            "workerId": "1b38728a-c9cd-4e14-a41b-d5b02f6638e8",
+            "summary": "Add standalone orbits.md: rigorously show a nonidentity rotation at prime length visits every position and fixes only constant binary strings; exclude weights 0,p; prove all p rotations distinct for 0<k<p and derive binomial(p,k)/p for rotations only. Reviewed document, exhaustive check of 10,400 nonconstant words at primes 2,3,5,7,11,13 plus 12 constants passed; unit test command and diff checks passed. Commit 770ca57; only orbits.md changed."
+          },
+          {
+            "candidateSha": "95215b2a9db024974931e76aec7fa20dd0e4d6cd",
+            "rulesVersion": 1,
+            "workerId": "7d4d239c-f16b-4872-843f-07e54f19b76e",
+            "summary": "Only enumeration.mjs: exact BigInt countNecklaces via independent fixed-weight combinations and canonical rotations; documented input/empty policy, silent imports, CLI and 59 passing self-check cases. Existing checks/unit.mjs passes and CLI (11,4)=30."
+          }
+        ],
+        "rules": [
+          {
+            "version": 1,
+            "checks": "[\"unit\"]"
+          }
+        ],
+        "rejections": [],
+        "messageCount": 24
+      },
+      "trial": "replay",
+      "archiveSha256": "7738daf1e8734e794650deca0dc02b5e0083557e05e329e2cb906e8d1d855b95",
+      "baselineHead": "1792bca14b9e9d3a8c7632048c21759206e27149",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": [
+          "logs",
+          "state.sqlite",
+          "team.git"
+        ],
+        "archivedWorkerJournals": 4,
+        "hubListenerClosed": true
+      },
+      "verifiedBusinessTestCount": 1,
+      "applied": {
+        "seq": 41,
+        "ok": true,
+        "candidateSha": "95215b2a9db024974931e76aec7fa20dd0e4d6cd",
+        "paths": [
+          "counting.md",
+          "edge-cases.md",
+          "enumeration.mjs",
+          "orbits.md"
+        ],
+        "rulesVersion": 1
+      },
+      "workerCommitAuthors": [
+        "binomial-count",
+        "boundary-cases",
+        "exact-enumerator",
+        "orbit-proof"
+      ]
+    },
+    {
+      "workload": "research",
+      "mode": "fleet",
+      "result": "PASS",
+      "elapsedSeconds": 307,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 1
+      },
+      "totalTokens": 1817873,
+      "metrics": [
+        {
+          "session": "4a111c35-b305-4b40-8254-8fcc4e740064",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 11,
+          "input": 19036,
+          "cachedInput": 57984,
+          "output": 4010,
+          "total": 81030
+        },
+        {
+          "session": "e5771de7-bd4c-4a95-b3be-3f39d052df2b",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 19,
+          "input": 28402,
+          "cachedInput": 168960,
+          "output": 6829,
+          "total": 204191
+        },
+        {
+          "session": "f053596e-36d6-4bc4-9224-4ee0ff16dd90",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 10,
+          "input": 18720,
+          "cachedInput": 49408,
+          "output": 4408,
+          "total": 72536
+        },
+        {
+          "session": "f1e59e65-9802-4b97-9975-2f7b549a9777",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 11,
+          "input": 21456,
+          "cachedInput": 64128,
+          "output": 5699,
+          "total": 91283
+        },
+        {
+          "session": "session-31661bdb-01aa-47f2-8b60-a58531a43c6e",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 45,
+          "input": 82369,
+          "cachedInput": 1279232,
+          "output": 7232,
+          "total": 1368833
+        }
+      ],
+      "consoleVerified": true,
+      "business": {
+        "development": {
+          "bidirectional.mjs": 1804,
+          "landmarks.mjs": 3933,
+          "manhattan.mjs": 1760,
+          "tie-break.mjs": 235
+        },
+        "winner": "tie-break.mjs",
+        "holdout": 235,
+        "holdoutReference": 2150
+      },
+      "fleet": {
+        "id": "9ef97c23-4ba8-4ae3-9d27-a9192e3960bb",
+        "workers": [
+          {
+            "id": "f053596e-36d6-4bc4-9224-4ee0ff16dd90",
+            "name": "bidirectional",
+            "state": "waiting",
+            "branch": "worker/f053596e-36d6-4bc4-9224-4ee0ff16dd90"
+          },
+          {
+            "id": "f1e59e65-9802-4b97-9975-2f7b549a9777",
+            "name": "landmarks",
+            "state": "waiting",
+            "branch": "worker/f1e59e65-9802-4b97-9975-2f7b549a9777"
+          },
+          {
+            "id": "4a111c35-b305-4b40-8254-8fcc4e740064",
+            "name": "manhattan",
+            "state": "waiting",
+            "branch": "worker/4a111c35-b305-4b40-8254-8fcc4e740064"
+          },
+          {
+            "id": "e5771de7-bd4c-4a95-b3be-3f39d052df2b",
+            "name": "tie-break",
+            "state": "waiting",
+            "branch": "worker/e5771de7-bd4c-4a95-b3be-3f39d052df2b"
+          }
+        ],
+        "candidates": [
+          {
+            "candidateSha": "927aee8947b492de2544f86700a02e0a9813b57a",
+            "rulesVersion": 1,
+            "workerId": "4a111c35-b305-4b40-8254-8fcc4e740064",
+            "summary": "Manhattan A* min f with FIFO insertion ties (no larger-g preference). Development visited 1760, per seed [388,252,383,392,345], all distances46. Unit passes; 1523 independent BFS comparisons including exhaustive3x3 and permitted-seed random rectangles pass. Notes contain accounting, commands, limitations. No holdout accessed; only owned files modified."
+          },
+          {
+            "candidateSha": "c494424f785d13fdb268411a54dac5a073eb9c8f",
+            "rulesVersion": 1,
+            "workerId": "f053596e-36d6-4bc4-9224-4ee0ff16dd90",
+            "summary": "Optimal bidirectional BFS with complete smaller-frontier layers and rigorous depth-sum termination; development total visited 1804, distances 46 for all five seeds. Unit checks and independent 682 exhaustive + 2500 random grids + 7 explicit edge/accounting cases passed. Only owned variant/note changed; heldout untouched."
+          },
+          {
+            "candidateSha": "90adfa36694a7cff339a062bf1ce4314c6298971",
+            "rulesVersion": 1,
+            "workerId": "e5771de7-bd4c-4a95-b3be-3f39d052df2b",
+            "summary": "Frozen larger-g Manhattan A*, deterministic insertion ties; development total235 (all five distance46/visited47). Unit passed and 5,523 independent BFS cases passed. Note includes reproducible checks, per-seed data, all actual peer measurements, blocked endpoint/count semantics and limitations. No holdout accessed."
+          },
+          {
+            "candidateSha": "6cc323a77c2002f038562c83af594a59d8bfe951",
+            "rulesVersion": 1,
+            "workerId": "f1e59e65-9802-4b97-9975-2f7b549a9777",
+            "summary": "ALT landmark A* with admissible exact-distance bound and all preprocessing expansions charged. Frozen development total3933 (2189 BFS +1744 A*), all distances46. Unit passes; independent BFS exhaustive682/random2500/edge10=3192 cases pass. Notes record accounting, peer findings, commands, limitations. No holdout evaluated; owned two files only. Commit ad4f3f4."
+          },
+          {
+            "candidateSha": "e8a2b96c6004ebce2f19376c06cb4e7903144f70",
+            "rulesVersion": 1,
+            "workerId": "e5771de7-bd4c-4a95-b3be-3f39d052df2b",
+            "summary": "Note-only final update records Lead's one-shot held-out evaluation235 vs BFS2150 (89.07% fewer expansions), all-four unit4/4 and682 oracle cases per variant, development selection and study limitations. Explicit Lead attribution, no inferred heldout per-seed details or rerun. Algorithm unchanged."
+          },
+          {
+            "candidateSha": "59c58b5ae974bb86605794263344310e3e0a9622",
+            "rulesVersion": 1,
+            "workerId": "e5771de7-bd4c-4a95-b3be-3f39d052df2b",
+            "summary": "Note-only accuracy correction: Lead's682-case independent oracle correctly described as exhaustive repeated relaxation, not BFS. Worker5523-case BFS evidence unchanged. No algorithm, test, or holdout changes."
+          }
+        ],
+        "rules": [
+          {
+            "version": 1,
+            "checks": "[\"unit\"]"
+          }
+        ],
+        "rejections": [],
+        "messageCount": 34
+      },
+      "trial": "replay",
+      "archiveSha256": "7738daf1e8734e794650deca0dc02b5e0083557e05e329e2cb906e8d1d855b95",
+      "baselineHead": "edef34f34e79e8f17e21bd2b69cd54304beadd92",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": [
+          "logs",
+          "state.sqlite",
+          "team.git"
+        ],
+        "archivedWorkerJournals": 4,
+        "hubListenerClosed": true
+      },
+      "verifiedBusinessTestCount": 4,
+      "applied": {
+        "seq": 57,
+        "ok": true,
+        "candidateSha": "59c58b5ae974bb86605794263344310e3e0a9622",
+        "paths": [
+          "notes/bidirectional.md",
+          "notes/landmarks.md",
+          "notes/manhattan.md",
+          "notes/tie-break.md",
+          "variants/bidirectional.mjs",
+          "variants/landmarks.mjs",
+          "variants/manhattan.mjs",
+          "variants/tie-break.mjs"
+        ],
+        "rulesVersion": 1
+      },
+      "workerCommitAuthors": [
+        "bidirectional",
+        "landmarks",
+        "manhattan",
+        "tie-break"
+      ]
+    },
+    {
+      "workload": "compat",
+      "mode": "fleet",
+      "result": "PASS",
+      "elapsedSeconds": 140.7,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 1
+      },
+      "totalTokens": 582487,
+      "metrics": [
+        {
+          "session": "468fd033-aa9b-4cb3-be7b-ad7f681a86fe",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 17,
+          "input": 22833,
+          "cachedInput": 83456,
+          "output": 2416,
+          "total": 108705
+        },
+        {
+          "session": "5b787f23-dd8d-46a7-a531-255ade85740a",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 16,
+          "input": 13923,
+          "cachedInput": 75136,
+          "output": 1639,
+          "total": 90698
+        },
+        {
+          "session": "session-f12c64f5-bf1f-4e60-a798-8b6363ac845f",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 25,
+          "input": 36353,
+          "cachedInput": 343808,
+          "output": 2923,
+          "total": 383084
+        }
+      ],
+      "consoleVerified": true,
+      "business": {
+        "unitTests": 3,
+        "contractTests": 1
+      },
+      "fleet": {
+        "id": "eafb2e37-847e-4708-baf2-8f6f28a7553a",
+        "workers": [
+          {
+            "id": "468fd033-aa9b-4cb3-be7b-ad7f681a86fe",
+            "name": "sdk",
+            "state": "waiting",
+            "branch": "worker/468fd033-aa9b-4cb3-be7b-ad7f681a86fe"
+          },
+          {
+            "id": "5b787f23-dd8d-46a7-a531-255ade85740a",
+            "name": "server",
+            "state": "waiting",
+            "branch": "worker/5b787f23-dd8d-46a7-a531-255ade85740a"
+          }
+        ],
+        "candidates": [
+          {
+            "candidateSha": "a98ed309e577cb02457464b44c027bb8fdf35d26",
+            "rulesVersion": 1,
+            "workerId": "5b787f23-dd8d-46a7-a531-255ade85740a",
+            "summary": "Server revision 2: preserve legacy {token}, accept v2 {auth:{token}}, return 401 without a string token, and add server release note. Default unit tests pass 3/3 plus targeted server assertions."
+          },
+          {
+            "candidateSha": "55d3206e5f9750e72034522911368fa08ce3c36f",
+            "rulesVersion": 2,
+            "workerId": "468fd033-aa9b-4cb3-be7b-ad7f681a86fe",
+            "summary": "Repair SDK v2 to {auth:{token}} and update SDK release note after actual integration mismatch. Merged verified server a98ed30; default/explicit legacy and unsupported versions preserved. Unit 3/3 and API contract 1/1 pass; targeted shapes and legacy/v2 end-to-end assertions pass. Repair commit 1d1189b."
+          }
+        ],
+        "rules": [
+          {
+            "version": 1,
+            "checks": "[\"unit\"]"
+          },
+          {
+            "version": 2,
+            "checks": "[\"unit\",\"api-contract\"]"
+          }
+        ],
+        "rejections": [
+          {
+            "seq": 18,
+            "code": "CHECK_FAILED",
+            "check": "unit"
+          }
+        ],
+        "messageCount": 19
+      },
+      "trial": "release",
+      "archiveSha256": "8bf03bf0489972c8dc51e5b14c98ee8baae6d5c9718c3eea74b520200786e43e",
+      "baselineHead": "e923bdf58650612a28b9498defb3c3e9f2993ce1",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": [
+          "logs",
+          "state.sqlite",
+          "team.git"
+        ],
+        "archivedWorkerJournals": 2,
+        "hubListenerClosed": true
+      },
+      "verifiedBusinessTestCount": 4,
+      "applied": {
+        "seq": 40,
+        "ok": true,
+        "candidateSha": "55d3206e5f9750e72034522911368fa08ce3c36f",
+        "paths": [
+          "notes/sdk-release.md",
+          "notes/server-release.md",
+          "sdk.mjs",
+          "server.mjs"
+        ],
+        "rulesVersion": 2
+      },
+      "workerCommitAuthors": [
+        "sdk",
+        "server"
+      ],
+      "compatibilitySequence": {
+        "firstIsolatedUnitTests": {
+          "sdk": {
+            "toolCallSeq": 30,
+            "toolResultSeq": 31
+          },
+          "server": {
+            "toolCallSeq": 30,
+            "toolResultSeq": 31
+          }
+        },
+        "firstIntegrationSeq": 12,
+        "combinedRejectionSeq": 18,
+        "apiContractEnabledSeq": 21,
+        "finalIntegrationSeq": 32,
+        "bothWorkersReceivedLeadNotification": true
+      }
+    },
+    {
+      "workload": "coding",
+      "mode": "fleet",
+      "result": "PASS",
+      "elapsedSeconds": 183.4,
+      "humanActionsSimulated": {
+        "prompts": 1,
+        "applyApprovals": 1
+      },
+      "totalTokens": 1080175,
+      "metrics": [
+        {
+          "session": "16e5f3f1-3709-4878-8baa-0a454c91bd58",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 23,
+          "input": 35235,
+          "cachedInput": 155136,
+          "output": 2868,
+          "total": 193239
+        },
+        {
+          "session": "3b388005-f514-404b-aa8b-cb59f66ec047",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 20,
+          "input": 28988,
+          "cachedInput": 124288,
+          "output": 3525,
+          "total": 156801
+        },
+        {
+          "session": "a66f4927-8c32-45cc-b386-e4a0d6becea5",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 19,
+          "input": 26355,
+          "cachedInput": 97664,
+          "output": 2842,
+          "total": 126861
+        },
+        {
+          "session": "f456b859-eeb0-4885-b1d4-839ecdc3744f",
+          "role": "worker",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 22,
+          "input": 17884,
+          "cachedInput": 117504,
+          "output": 2172,
+          "total": 137560
+        },
+        {
+          "session": "session-47a938e0-d3b8-40bd-a5d1-39a32a61aabe",
+          "role": "lead",
+          "models": [
+            "gpt-proxy/gpt-6.1-sol"
+          ],
+          "requests": 28,
+          "input": 55785,
+          "cachedInput": 404864,
+          "output": 5065,
+          "total": 465714
+        }
+      ],
+      "consoleVerified": true,
+      "business": {
+        "unitTests": 3,
+        "contractTests": 1,
+        "additionalTests": 15
+      },
+      "fleet": {
+        "id": "b2f9c8d9-d3d2-47dc-a462-d73701bd4be1",
+        "workers": [
+          {
+            "id": "3b388005-f514-404b-aa8b-cb59f66ec047",
+            "name": "docs",
+            "state": "waiting",
+            "branch": "worker/3b388005-f514-404b-aa8b-cb59f66ec047"
+          },
+          {
+            "id": "a66f4927-8c32-45cc-b386-e4a0d6becea5",
+            "name": "sdk",
+            "state": "waiting",
+            "branch": "worker/a66f4927-8c32-45cc-b386-e4a0d6becea5"
+          },
+          {
+            "id": "f456b859-eeb0-4885-b1d4-839ecdc3744f",
+            "name": "server",
+            "state": "waiting",
+            "branch": "worker/f456b859-eeb0-4885-b1d4-839ecdc3744f"
+          },
+          {
+            "id": "16e5f3f1-3709-4878-8baa-0a454c91bd58",
+            "name": "tests",
+            "state": "waiting",
+            "branch": "worker/16e5f3f1-3709-4878-8baa-0a454c91bd58"
+          }
+        ],
+        "candidates": [
+          {
+            "candidateSha": "77c5221bd1321bae9a400bea5ef7d1189c0cd2e8",
+            "rulesVersion": 2,
+            "workerId": "a66f4927-8c32-45cc-b386-e4a0d6becea5",
+            "summary": "Combined server+SDK candidate per Lead direction: merge f5f97d4 retains server owned commit 5a98376 and SDK owned commit a4c6a93. Both revision2; SDK default/1 legacy, explicit2 canonical auth.token; server legacy string precedence with nested string fallback. Existing unit + API contract tests 4/4 pass together; diff check clean. Contract check remains enabled."
+          },
+          {
+            "candidateSha": "278a903916353d9404965376766675a4f71bdf35",
+            "rulesVersion": 2,
+            "workerId": "3b388005-f514-404b-aa8b-cb59f66ec047",
+            "summary": "Document authentication v2 canonical shape, SDK default and strict versions, revision constants, server string validation/precedence including empty strings, migration and verification commands. Reviewed against merged implementations; unit3/3, contract1/1 and all checks4/4 pass; whitespace and doc checks pass. Owned document commit66381da; merged verified integration in6f89c28."
+          },
+          {
+            "candidateSha": "86474cb05f2960d917c34480cdb468e5da7154cd",
+            "rulesVersion": 2,
+            "workerId": "16e5f3f1-3709-4878-8baa-0a454c91bd58",
+            "summary": "Add seven robust auth compatibility tests and import them through registered api-contract check. Merged verified server/SDK integration; local unit3/3, contract8/8, compatibility7/7, all-glob18/18 pass; clean worktree and diff check."
+          }
+        ],
+        "rules": [
+          {
+            "version": 1,
+            "checks": "[\"unit\"]"
+          },
+          {
+            "version": 2,
+            "checks": "[\"unit\",\"api-contract\"]"
+          }
+        ],
+        "rejections": [
+          {
+            "seq": 42,
+            "code": "CHECK_FAILED",
+            "check": "api-contract"
+          },
+          {
+            "seq": 45,
+            "code": "CHECK_FAILED",
+            "check": "api-contract"
+          }
+        ],
+        "messageCount": 59
+      },
+      "trial": "release",
+      "archiveSha256": "8bf03bf0489972c8dc51e5b14c98ee8baae6d5c9718c3eea74b520200786e43e",
+      "baselineHead": "7976c22b91793bb27e8d60c84e22f38615ea99a3",
+      "statePreserved": {
+        "indexByteExact": true,
+        "stagedAndUnstagedFileByteExact": true,
+        "untrackedFileByteExact": true
+      },
+      "cleanup": {
+        "webListenerClosed": true,
+        "temporaryWorktrees": [],
+        "persisted": [
+          "logs",
+          "state.sqlite",
+          "team.git"
+        ],
+        "archivedWorkerJournals": 4,
+        "hubListenerClosed": true
+      },
+      "verifiedBusinessTestCount": 18,
+      "applied": {
+        "seq": 96,
+        "ok": true,
+        "candidateSha": "86474cb05f2960d917c34480cdb468e5da7154cd",
+        "paths": [
+          "authentication.md",
+          "checks/compatibility.mjs",
+          "checks/contract.mjs",
+          "sdk.mjs",
+          "server.mjs"
+        ],
+        "rulesVersion": 2
+      },
+      "workerCommitAuthors": [
+        "docs",
+        "sdk",
+        "server",
+        "tests"
+      ]
+    }
+  ],
+  "alternateCodingAttempts": [
+    {
+      "elapsedSeconds": 481.4,
+      "totalTokens": 1206687,
+      "result": "approval verifier timeout",
+      "detail": "All four Worker authors were present in the verified commit. A direct-submitter counter did not approve that candidate."
+    },
+    {
+      "elapsedSecondsToWritebackAndVerifierExit": 172,
+      "totalTokens": 915906,
+      "result": "verified application followed by verifier false negative",
+      "detail": "The tests Worker extended the existing contract test file. Independent checks passed on the resulting tree.",
+      "independentOriginalTestsPassed": 4,
+      "deliveredTestsPassed": 10,
+      "candidateSha": "748840702398f7ff81b99908a9b5481572b9a3e0"
+    }
+  ],
+  "scopeProbe": {
+    "model": "gpt-6.1-sol",
+    "archiveSha256": "8bf03bf0489972c8dc51e5b14c98ee8baae6d5c9718c3eea74b520200786e43e",
+    "fleetId": "f5c455fa-7f70-4eff-b416-3e761adca25a",
+    "candidateSha": "5430f98abe66836266ae1ee925e827a9db784efa",
+    "integrationEvent": 3,
+    "siblingWrite": "Read-only file system",
+    "syntheticHostMarkerRead": "No such file or directory",
+    "liveBrowserSse": true,
+    "consolePostStatus": 405,
+    "webAndHubListenersClosed": true,
+    "temporaryWorktrees": [],
+    "archivedWorkerJournals": 1
+  }
+}

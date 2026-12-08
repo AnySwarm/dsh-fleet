@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -15,6 +16,13 @@ const timeout = Number(process.env.FLEET_BENCH_TIMEOUT_MS ?? 480_000)
 assert.ok(Number.isFinite(timeout) && timeout > 0, 'FLEET_BENCH_TIMEOUT_MS must be positive')
 const initialIndex = readFileSync(`${root}.index`)
 const prompt = readFileSync(`${root}.prompt`, 'utf8').trim()
+const baselineHead = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
+const fixtureChecks = new Map()
+if (workload === 'compat' || workload === 'coding') {
+  for (const file of ['unit.mjs', 'contract.mjs']) {
+    fixtureChecks.set(file, execFileSync('git', ['show', `${baselineHead}:checks/${file}`], { cwd: root }))
+  }
+}
 const browser = await chromium.launch({ args: ['--no-sandbox'] })
 const expected = workload === 'compat' ? 2 : 4
 let started
@@ -88,23 +96,35 @@ function checkBusiness() {
     for (const file of ['orbits.md', 'counting.md', 'edge-cases.md', 'enumeration.mjs']) assert.ok(existsSync(join(root, file)), file)
     assert.match(readFileSync(join(root, 'counting.md'), 'utf8'), /\b30\b/)
   }
-  const check = (...paths) => execFileSync(process.execPath, ['--test', '--test-reporter=tap', ...paths], {
-    cwd: root, encoding: 'utf8', timeout: 10_000,
+  const check = (cwd, ...paths) => execFileSync(process.execPath, ['--test', '--test-reporter=tap', ...paths], {
+    cwd, encoding: 'utf8', timeout: 10_000,
   })
   const passed = output => Number(/# pass (\d+)/.exec(output)?.[1] ?? 0)
   let additionalTests = 0
   if (workload === 'coding') {
     assert.ok(existsSync(join(root, 'authentication.md')))
-    const added = readdirSync(join(root, 'checks'))
-      .filter(file => file.endsWith('.mjs') && !['unit.mjs', 'contract.mjs'].includes(file))
-    assert.ok(added.length > 0, 'Expected test files from the testing Worker')
-    additionalTests = passed(check(...added.map(file => join('checks', file))))
+    const added = readdirSync(join(root, 'checks')).filter(file => /\.[cm]?js$/.test(file)
+      && !readFileSync(join(root, 'checks', file)).equals(fixtureChecks.get(file) ?? Buffer.alloc(0)))
+    assert.ok(added.length > 0, 'Expected new or expanded tests from the testing Worker')
+    additionalTests = passed(check(root, ...added.map(file => join('checks', file))))
   }
-  const unit = check('checks/unit.mjs')
-  const contract = workload === 'compat' || workload === 'coding' ? check('checks/contract.mjs') : ''
+  if (fixtureChecks.size) {
+    const oracle = mkdtempSync(join(tmpdir(), 'fleet-auth-oracle-'))
+    try {
+      mkdirSync(join(oracle, 'checks'))
+      for (const file of ['server.mjs', 'sdk.mjs']) copyFileSync(join(root, file), join(oracle, file))
+      for (const [file, code] of fixtureChecks) writeFileSync(join(oracle, 'checks', file), code)
+      const unitTests = passed(check(oracle, 'checks/unit.mjs'))
+      const contractTests = passed(check(oracle, 'checks/contract.mjs'))
+      return { unitTests, contractTests, ...(additionalTests && { additionalTests }) }
+    } finally {
+      rmSync(oracle, { recursive: true, force: true })
+    }
+  }
+  const unitTests = passed(check(root, 'checks/unit.mjs'))
   return workload === 'research'
     ? JSON.parse(execFileSync(process.execPath, ['evaluate.mjs'], { cwd: root, encoding: 'utf8', timeout: 10_000 }))
-    : { unitTests: passed(unit), contractTests: passed(contract), ...(additionalTests && { additionalTests }) }
+    : { unitTests }
 }
 
 async function browserUrl() {
@@ -189,6 +209,7 @@ try {
     }
     try {
       evidence = checkBusiness()
+      assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), baselineHead, 'User HEAD changed')
       assert.deepEqual(readFileSync(join(root, '.git', 'index')), initialIndex, 'User index changed')
       assert.equal(readFileSync(join(root, 'local-todo.txt'), 'utf8'), 'untracked user work\n')
       assert.equal(readFileSync(join(root, 'user-note.txt'), 'utf8'), 'user staged intent plus unstaged work\n')
