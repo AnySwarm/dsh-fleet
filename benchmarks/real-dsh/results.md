@@ -7,8 +7,9 @@ operations and the operator evidence retained for each run.
 
 ## ProgramBench Pastel
 
-The Lead selected `25b9e3c1f03807e415c4a4284efbad49723cef9b` after 47 minutes
-and 43 seconds. An independent official run passed **1,100 of 1,114 tests
+The work window closed after 47 minutes and 43 seconds, following the Lead's
+selection of `25b9e3c1f03807e415c4a4284efbad49723cef9b`. An independent official
+run passed **1,100 of 1,114 tests
 (98.74%)** with zero branch errors. The raw evaluator result SHA-256 was
 `0c084465d71f88e78b8dabcdcf8a2b194f8c72dfa2a51a7082aa3c14a04c8483`.
 
@@ -75,6 +76,34 @@ The selected candidate passed the official judge and the required public
 query build. An independent build of the public `make test` target returned
 exit 2 at `tests/unit.c:362` because the test reads `binary_fuse8_t.SegmentCount`,
 which the selected candidate removed.
+
+## FATE-X #31
+
+The Lead selected `a35d7f0038896308640d405949f4f4d33d8063f5`. The work window
+closed after 59 minutes and 41 seconds. The final verifier returned
+**`LEAN_REJECTED`**, with deterministic elaboration exceeding Lean's default
+200,000-heartbeat limit. The submitted proof SHA-256 was
+`a27d462c8e55d0af4216f69365bf221bae3be28fa6092f06e4f80632469f859a`.
+
+An independent Worker checked the same term against the original theorem
+with command-level limits of 2,000,000 elaboration heartbeats and 200,000
+typeclass synthesis heartbeats. That check exited successfully and reported
+only `propext`, `Classical.choice`, and `Quot.sound`. The formal statement
+was identical in both checks.
+
+The Lead started four Workers. They exchanged 328 Hub messages and made
+seven development checks. One check rejected a `run_tac` wrapper under the
+proof policy. The other six returned `LEAN_REJECTED`. The Lead answered the
+initial hint, checkpoint and resume in the same browser session. The Web
+action log also records a late policy clarification sent from a second
+browser tab. That extra message does not appear in the Lead journal.
+The operator captured the four Worker chats. All five active model sessions
+recorded `gpt-proxy/gpt-6.1-sol` and the appropriate Fleet role instructions.
+The listener closed and all Worker worktrees were removed.
+
+An initial launch stopped before the first evaluator call because the browser
+collector tried to read the worker table during Fleet initialization. The
+completed run used a fresh workspace and waited for the schema to be ready.
 
 ## Deadline policy replay
 

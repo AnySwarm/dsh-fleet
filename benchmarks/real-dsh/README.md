@@ -98,7 +98,9 @@ node "$bench/fatex.mjs" prepare "$FATE_FIXTURE" "$FATE_LEAN_ROOT" "$run/project"
 
 Set the profile material mounts from the preparation output, then run the
 browser. A nonempty proof term can be reviewed through Fleet while incomplete.
-The host independently verifies the term from the frozen commit.
+The host independently verifies the term from the frozen commit. Its FATE-X
+proof policy rejects `run_tac` and `run_elab`, including when Lean accepts the
+candidate in a local compilation.
 
 ```bash
 bash "$bench/run-live.sh" fatex "$run/project" "$DSH_HOME" "$run/evidence" "$run/project"
